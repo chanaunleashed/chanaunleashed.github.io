@@ -469,7 +469,7 @@ def shell(title, description, path, body, og_image="", json_ld=None):
 <footer>
 <nav class="social" aria-label="Social links">{''.join(f'<a class="social-youtube" href="{u}" target="_blank" rel="noopener">&#9654; {n}</a>' if n == "YouTube" else f'<a href="{u}" target="_blank" rel="noopener">{n}</a>' for n, u in SOCIALS)}</nav>
 <p>{html.escape(DISCLOSURE)}</p>
-<p>&copy; {datetime.now(timezone.utc).year} ChanaUnleashed &middot; Podcasts for your day and your night &middot;
+<p>&copy; {datetime.now(timezone.utc).year} ChanaUnleashed &middot; Podcasts for outwork the algorithm! &middot;
 <a href="{LINKTREE}" target="_blank" rel="noopener">linktr.ee/chanaunleashed</a></p>
 </footer>
 <button id="toTop" type="button" aria-label="Back to top">&uarr; Top</button>
@@ -859,7 +859,7 @@ btn.textContent=newest?"Sort: Newest first":"Sort: Oldest first";
         for ep in latest[:12]
     )
     home_body = f"""
-<h1>Podcasts for your day and your night</h1>
+<h1>Podcasts for outwork the algorithm!</h1>
 <p class="subtitle">Nine original ChanaUnleashed shows: health, sleep, mystery, psychology,
 wonders, money, Buddhism, friendly company, and personal safety. Every episode has its own
 page here, updated automatically.</p>
@@ -868,7 +868,7 @@ and creator based in Tokyo, Japan, making honest, friendly podcasts for your day
 night — plus daily media and original lo-fi and ambient music. Start with any show below,
 or read <a href="about.html">more about ChanaUnleashed</a>.</p>
 {top_actions()}
-{share_row(f"{SITE_URL}/", "ChanaUnleashed — Podcasts for your day and your night", "Share ChanaUnleashed")}
+{share_row(f"{SITE_URL}/", "ChanaUnleashed — Podcasts for outwork the algorithm!", "Share ChanaUnleashed")}
 <div class="toolbar">
 <input class="searchbox" id="siteSearch" type="search" placeholder="Search all episodes... try sleep, money, fasting" aria-label="Search all episodes">
 <button class="sortbtn" id="randomEp" type="button">&#127922; Random episode</button>
@@ -884,7 +884,7 @@ or read <a href="about.html">more about ChanaUnleashed</a>.</p>
 <p style="margin-top:2rem"><a class="btn" href="{LINKTREE}" target="_blank" rel="noopener">All ChanaUnleashed links</a></p>
 {top_actions()}
 <h2>Share ChanaUnleashed</h2>
-{share_row(f"{SITE_URL}/", "ChanaUnleashed — Podcasts for your day and your night", "Share ChanaUnleashed")}
+{share_row(f"{SITE_URL}/", "ChanaUnleashed — Podcasts for outwork the algorithm!", "Share ChanaUnleashed")}
 {SHARE_SCRIPT}
 <script>
 (function(){{
@@ -920,7 +920,7 @@ load().then(function(d){{if(d.length)window.location.href=d[Math.floor(Math.rand
 """
     (OUT / "index.html").write_text(
         shell("ChanaUnleashed Podcast Network",
-              "Nine original podcasts by ChanaUnleashed: health, sleep, mystery, psychology, wonders, money, Buddhism, company and safety.",
+              "Nine original podcasts by ChanaUnleashed: health, sleep, mystery, psychology, wonders, money, Buddhism, company and safety. Podcasts for outwork the algorithm!",
               "", home_body, json_ld={
                   "@context": "https://schema.org", "@type": "WebSite",
                   "name": "ChanaUnleashed", "url": f"{SITE_URL}/",
@@ -986,7 +986,7 @@ Everything here is made with care, one episode at a time, and spread to listener
 all over the world — because one honest episode, shared with one friend, can
 travel further than any advertisement. If something here helps you, the kindest
 thing you can do is share it with someone who needs it.</p>
-<p>Podcasts for your day and your night. Welcome to ChanaUnleashed — we are glad
+<p>Podcasts for outwork the algorithm! Welcome to ChanaUnleashed — we are glad
 you are here.</p>
 </div>
 {share_row(f"{SITE_URL}/about.html", "About ChanaUnleashed", "Share this page")}
@@ -1106,7 +1106,7 @@ teach about, in one place. {len(pick_cards)} picks.</p>
 
     (OUT / "manifest.webmanifest").write_text(json.dumps({
         "name": "ChanaUnleashed Podcasts", "short_name": "ChanaUnleashed",
-        "description": "Nine original podcasts for your day and your night.",
+        "description": "Nine original podcasts. Podcasts for outwork the algorithm!",
         "start_url": ".", "scope": ".", "display": "standalone",
         "background_color": "#0d0b08", "theme_color": "#0d0b08",
         "icons": [{"src": "favicon.png" if HAS_FAVICON else ICON_URL,
