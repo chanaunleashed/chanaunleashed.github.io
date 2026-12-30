@@ -524,7 +524,11 @@ def passport_html(feeds, root="", full=False):
         + '<p class="card-meta">Play any episode and earn that show\'s crown '
           'stamp. Stamps live on your own device. '
           '<strong data-passport-count></strong></p>'
-        + f'<div class="stamps">{stamps}</div>' + more + "</section>")
+        + f'<div class="stamps">{stamps}</div>'
+        + '<p class="crown-hunt-line">&#128081; Hidden crowns found: '
+          '<strong data-crown-count>0</strong> &middot; small crowns hide '
+          'in corners on the home and episode pages. Tap one to collect it.</p>'
+        + more + "</section>")
 
 
 def share_row(page_url, share_title, button_label, extra_class="", quote_card=None):
@@ -945,6 +949,78 @@ if(qz.date===today)quizDone(!!qz.correct);
 }
 }catch(e){}
 }
+})();</script>"""
+
+# Visitor-side Batch 5: hidden crown hunt. A few small crowns hide in
+# section corners on home + episode pages; tap to collect, count kept
+# in localStorage and shown in the passport (related together).
+# Confetti on collect; reduced-motion: no confetti animation.
+BATCH5_SCRIPT = """<script>(function(){
+function load(k,d){try{var v=JSON.parse(localStorage.getItem(k));return v==null?d:v}catch(e){return d}}
+function save(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+var KEY="cu-crowns";
+var reduced=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+function paintCount(){
+var c=load(KEY,{count:0,ids:{}});
+document.querySelectorAll("[data-crown-count]").forEach(function(el){
+el.textContent=c.count||0;});}
+function toast(msg){
+var t=document.createElement("div");t.className="stamp-toast";
+t.textContent=msg;document.body.appendChild(t);
+setTimeout(function(){t.remove()},3600);}
+function confetti(x,y){
+if(reduced)return;
+var icons=["\\uD83D\\uDC51","\\uD83C\\uDF38","\\u2728","\\uD83C\\uDF38"];
+for(var i=0;i<16;i++){
+var el=document.createElement("span");el.className="confetti-p";
+el.textContent=icons[i%icons.length];
+el.style.left=x+"px";el.style.top=y+"px";
+el.style.fontSize=(14+Math.random()*12)+"px";
+document.body.appendChild(el);
+var ang=Math.random()*6.283,dist=46+Math.random()*86;
+var dx=Math.cos(ang)*dist,dy=Math.sin(ang)*dist-34;
+var rot=(Math.random()*2-1)*220;
+var anim=el.animate([
+{transform:"translate(-50%,-50%) scale(.6) rotate(0deg)",opacity:1},
+{transform:"translate(calc(-50% + "+dx+"px),calc(-50% + "+dy+"px)) scale(1.1) rotate("+rot+"deg)",opacity:0}
+],{duration:750+Math.random()*450,easing:"cubic-bezier(.17,.67,.35,1)"});
+(function(node,a){a.onfinish=function(){node.remove();};})(el,anim);
+}}
+var path=window.location.pathname;
+var isHome=/(^|\\/)index\\.html$/.test(path)||path==="/"||path==="";
+var isEpisode=/\\/shows\\/[^/]+\\/[^/]+\\.html$/.test(path)&&
+!/\\/index\\.html$/.test(path);
+var spots=isHome?[
+{sel:".home-hero",pos:"top:8px;right:8px"},
+{sel:".passport",pos:"top:6px;right:8px"},
+{sel:".daily-wonder",pos:"bottom:6px;right:8px"}]:
+isEpisode?[
+{sel:".hero.page-head",pos:"top:6px;right:6px"},
+{sel:".audio-bottom",pos:"top:6px;right:8px"},
+{sel:".notes",pos:"bottom:2px;right:2px"}]:[];
+spots.forEach(function(spot,i){
+var host=document.querySelector(spot.sel);
+if(!host)return;
+var id=path+"#crown"+i;
+var c=load(KEY,{count:0,ids:{}});
+if(c.ids&&c.ids[id])return;
+host.classList.add("hunt-host");
+var b=document.createElement("button");b.type="button";
+b.className="hunt-crown";b.setAttribute("style",spot.pos);
+b.setAttribute("aria-label","Hidden crown, tap to collect");
+b.title="Hidden crown";
+b.textContent="\\uD83D\\uDC51";
+b.addEventListener("click",function(e){
+var cur=load(KEY,{count:0,ids:{}});
+if(cur.ids[id]){b.remove();return;}
+cur.ids[id]=1;cur.count=(cur.count||0)+1;save(KEY,cur);
+paintCount();
+var r=b.getBoundingClientRect();
+confetti(r.left+r.width/2,r.top+r.height/2);
+toast("\\uD83D\\uDC51 Crown found! "+cur.count+" collected");
+b.remove();});
+host.appendChild(b);});
+paintCount();
 })();</script>"""
 
 
@@ -1561,6 +1637,53 @@ box-shadow:0 8px 24px rgba(0,0,0,.45);max-width:92vw;text-align:center}
 @media(prefers-reduced-motion:reduce){.stamp.earned{transform:none}
 .quiz-btn,.quote-btn{transition:none}}
 
+/* ===== BATCH 5 ===== */
+/* Seasonal King+Queen accent: badge + gentle tint by visitor date.
+   Same 4 matched pairs, never mixed; overlay only, no new images. */
+.season-badge{position:absolute;top:-14px;right:-10px;z-index:4;font-size:24px;
+line-height:1;pointer-events:none;filter:drop-shadow(0 2px 5px rgba(0,0,0,.5))}
+#royalWalk.season-spring .royal img{filter:drop-shadow(0 4px 8px rgba(0,0,0,.45)) drop-shadow(0 0 10px rgba(244,169,196,.55))}
+#royalWalk.season-summer .royal img{filter:drop-shadow(0 4px 8px rgba(0,0,0,.45)) saturate(1.18) brightness(1.05)}
+#royalWalk.season-autumn .royal img{filter:drop-shadow(0 4px 8px rgba(0,0,0,.45)) sepia(.32) saturate(1.12)}
+#royalWalk.season-winter .royal img{filter:drop-shadow(0 4px 8px rgba(0,0,0,.45)) brightness(1.04)}
+#royalWalk.season-winter::before{content:"";position:absolute;inset:-26px 0 0;
+pointer-events:none;opacity:.8;background-image:
+radial-gradient(2.4px 2.4px at 40px 18px,#fff 50%,transparent 52%),
+radial-gradient(1.8px 1.8px at 150px 44px,#fff 50%,transparent 52%),
+radial-gradient(2.8px 2.8px at 260px 12px,#fff 50%,transparent 52%),
+radial-gradient(1.6px 1.6px at 360px 52px,#fff 50%,transparent 52%),
+radial-gradient(2.2px 2.2px at 480px 26px,#fff 50%,transparent 52%);
+background-size:560px 84px}
+/* More road vehicles: train, boat, plane, balloon (inline SVG).
+   Same strip, same front-first travel; JS flips when needed. */
+.road-strip .road-veh{position:absolute;bottom:4px;left:-270px;height:76px;
+width:auto;max-width:240px;object-fit:contain;pointer-events:none;
+filter:drop-shadow(0 4px 8px rgba(0,0,0,.45))}
+.road-strip svg.road-veh{width:190px}
+.road-strip .road-veh.veh-air{bottom:26px;height:58px}
+.road-strip .road-veh.flip{transform:scaleX(-1)}
+.road-strip.drive-ltr .road-veh{animation:roadDriveLTR 8.5s linear forwards}
+.road-strip.drive-rtl .road-veh{animation:roadDriveRTL 8.5s linear forwards}
+@media(max-width:640px){.road-strip .road-veh{height:64px;max-width:200px}
+.road-strip svg.road-veh{width:158px}
+.road-strip .road-veh.veh-air{height:50px;bottom:22px}
+.season-badge{font-size:20px;top:-10px;right:-6px}}
+/* Hidden crown hunt: small subtle crowns, tap to collect.
+   Count lives in the passport (related items together). */
+.hunt-host{position:relative}
+.hunt-crown{position:absolute;z-index:6;width:38px;height:38px;padding:0;
+border:none;background:transparent;font-size:21px;line-height:1;cursor:pointer;
+opacity:.5;filter:grayscale(.35) drop-shadow(0 2px 4px rgba(0,0,0,.5));
+transition:opacity .2s,transform .2s}
+.hunt-crown:hover,.hunt-crown:focus-visible{opacity:1;transform:scale(1.18);
+filter:none;outline:3px solid var(--gold2);outline-offset:2px;border-radius:10px}
+.crown-hunt-line{margin:.55rem 0 0;color:var(--muted);font-weight:700}
+.crown-hunt-line strong{color:var(--gold2)}
+.confetti-p{position:fixed;z-index:65;pointer-events:none;line-height:1;
+will-change:transform,opacity}
+@media(prefers-reduced-motion:reduce){.hunt-crown{transition:none}
+.hunt-crown:hover{transform:none}}
+
 """
 
 
@@ -1757,8 +1880,8 @@ if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)
 <div class="royal-prop prop-beach"><svg width="168" height="118" viewBox="0 0 168 118" role="presentation"><path d="M84 8 Q150 22 162 58 Q140 44 124 56 Q106 42 84 54 Q62 42 44 56 Q28 44 6 58 Q18 22 84 8Z" fill="#ff7a59"/><path d="M84 8 Q112 16 124 56 Q106 42 84 54Z" fill="#ffd166"/><path d="M84 8 Q56 16 44 56 Q62 42 84 54Z" fill="#ffd166"/><rect x="81" y="50" width="6" height="62" rx="3" fill="#8a6a3b" transform="rotate(7 84 80)"/><ellipse cx="84" cy="112" rx="58" ry="7" fill="#e8cf9a"/><circle cx="118" cy="98" r="15" fill="#7a4a21"/><ellipse cx="118" cy="86" rx="12" ry="5" fill="#f3e2c2"/><path d="M122 84 L134 62" stroke="#e75480" stroke-width="4" stroke-linecap="round"/></svg></div>
 <div class="royal-prop prop-evening"><svg width="150" height="112" viewBox="0 0 150 112" role="presentation"><ellipse cx="75" cy="62" rx="62" ry="13" fill="#f5efe3"/><path d="M20 62 L34 112 H116 L130 62 Q75 76 20 62Z" fill="#7a1f2b"/><rect x="70" y="34" width="10" height="26" rx="2" fill="#fff6dd"/><path d="M75 14 Q84 26 75 36 Q66 26 75 14Z" fill="#ffb703"/><circle cx="75" cy="27" r="4" fill="#fff3b0"/><path d="M38 44 h16 l-3 14 h-10Z" fill="#cfe8ff" opacity=".85"/><path d="M96 44 h16 l-3 14 h-10Z" fill="#cfe8ff" opacity=".85"/><circle cx="46" cy="58" r="7" fill="#e75480"/><circle cx="104" cy="58" r="7" fill="#e75480"/></svg></div>
 <div class="royal-prop prop-picnic"><svg width="168" height="104" viewBox="0 0 168 104" role="presentation"><path d="M14 66 L84 48 L154 66 L138 100 H30Z" fill="#fff"/><path d="M14 66 L84 48 L154 66 L146 82 L84 66 L22 82Z" fill="#e63946" opacity=".75"/><path d="M48 58 L84 50 L120 58 L112 92 H56Z" fill="#e63946" opacity=".45"/><rect x="58" y="58" width="52" height="34" rx="6" fill="#b07a3f"/><path d="M58 68 H110 M58 78 H110 M70 58 V92 M84 58 V92 M98 58 V92" stroke="#7a4a21" stroke-width="3"/><path d="M64 58 Q84 34 104 58" fill="none" stroke="#7a4a21" stroke-width="6"/><circle cx="126" cy="76" r="10" fill="#ffb703"/><circle cx="42" cy="80" r="8" fill="#e63946"/></svg></div>
-<div class="royal" id="royalKing"><img id="royalKingImg" src="{root}king-royal.webp" alt="" loading="lazy"></div>
-<div class="royal" id="royalQueen"><img id="royalQueenImg" src="{root}queen-royal.webp" alt="" loading="lazy"></div>
+<div class="royal" id="royalKing"><img id="royalKingImg" src="{root}king-royal.webp" alt="" loading="lazy"><span class="season-badge" data-season-badge aria-hidden="true"></span></div>
+<div class="royal" id="royalQueen"><img id="royalQueenImg" src="{root}queen-royal.webp" alt="" loading="lazy"><span class="season-badge" data-season-badge aria-hidden="true"></span></div>
 <div id="royalHeart">&#10084;</div>
 </div>
 <div id="paraKing" aria-hidden="true">
@@ -1769,9 +1892,24 @@ if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)
 <img class="para-queen" id="paraQueenImg" src="{root}queen-royal.webp" alt="" loading="lazy">
 <div class="para-heart">&#10084;</div>
 </div>
-<script>(function(){{var pairs=["royal","beach","evening","picnic"];
+<script>(function(){{/* Seasonal outfits by visitor date: same 4 matched
+pairs (never mixed), season weights the pick + badge/tint accent.
+Spring sakura, summer beach+sun, autumn warm leaves, winter scarf+snow. */
+var month=new Date().getMonth()+1;
+var season=month>=3&&month<=5?"spring":month>=6&&month<=8?"summer":
+month>=9&&month<=11?"autumn":"winter";
+var weights={{spring:["picnic","picnic","royal","evening","beach"],
+summer:["beach","beach","beach","picnic","royal","evening"],
+autumn:["picnic","evening","evening","royal","beach"],
+winter:["royal","royal","evening","picnic","beach"]}};
+var pairs=weights[season];
 var pick=pairs[Math.floor(Math.random()*pairs.length)];
-var box=document.getElementById("royalWalk");box.className="story-"+pick;
+var box=document.getElementById("royalWalk");
+box.className="story-"+pick+" season-"+season;
+var badge={{spring:"\\uD83C\\uDF38",summer:"\\u2600\\uFE0F",
+autumn:"\\uD83C\\uDF42",winter:"\\uD83E\\uDDE3"}}[season];
+document.querySelectorAll("[data-season-badge]").forEach(function(el){{
+el.textContent=badge;}});
 var k=document.getElementById("royalKingImg"),q=document.getElementById("royalQueenImg");
 var root=k.getAttribute("src").replace(/king-royal[.]webp$/,"");
 k.src=root+"king-"+pick+".webp";q.src=root+"queen-"+pick+".webp";
@@ -1823,12 +1961,22 @@ box.classList.toggle("near-footer",e.isIntersecting);}});}},
 {{rootMargin:"0px 0px -40px 0px"}}).observe(footer);}}
 var strip=document.getElementById("roadStrip");
 if(strip){{
-var veh=document.getElementById("roadVehicle");
-/* Car art faces LEFT, bike art faces RIGHT. Pick vehicle + direction,
-   flip the image when needed so it always travels front-first. */
-var isCar=Math.random()<0.5, ltr=Math.random()<0.5;
-veh.src=isCar?"king-queen-car.webp":"king-queen-bike.webp";
-if(isCar===ltr)veh.classList.add("flip");
+/* Vehicles: car, bike, train, boat, plane, balloon. Car art faces
+   LEFT; bike + train/boat/plane art face RIGHT (front at right);
+   balloon is symmetric. Pick vehicle + direction, flip when needed
+   so every vehicle always travels front-first. */
+var vehs=[{{el:document.getElementById("roadVehicle"),car:true,facesRight:false}},
+{{el:document.getElementById("roadVehicle"),car:false,facesRight:true}},
+{{el:document.getElementById("vehTrain"),facesRight:true}},
+{{el:document.getElementById("vehBoat"),facesRight:true}},
+{{el:document.getElementById("vehPlane"),facesRight:true}},
+{{el:document.getElementById("vehBalloon"),facesRight:true}}]
+.filter(function(v){{return v.el;}});
+var pickV=vehs[Math.floor(Math.random()*vehs.length)],ltr=Math.random()<0.5;
+vehs.forEach(function(v){{v.el.hidden=true;}});pickV.el.hidden=false;
+if(pickV.car!==undefined)pickV.el.src=pickV.car?
+"king-queen-car.webp":"king-queen-bike.webp";
+if(pickV.facesRight!==ltr)pickV.el.classList.add("flip");
 var driveClass=ltr?"drive-ltr":"drive-rtl";
 if(reduced){{strip.style.display="none";}}
 else if("IntersectionObserver" in window){{
@@ -1980,6 +2128,7 @@ else{{last=0;raf=requestAnimationFrame(frame);}}}});
 {BATCH2_SCRIPT}
 {BATCH3_SCRIPT}
 {BATCH4_SCRIPT}
+{BATCH5_SCRIPT}
 <script data-goatcounter="https://chanaunleashed.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 </body>
 </html>
@@ -2686,7 +2835,7 @@ or read <a href="about.html">more about ChanaUnleashed</a>.</p>
 <section class="fav-strip" id="favStrip" aria-label="Your favorites" hidden>
 <h2>&#10084; Your favorites</h2><div class="strip-row"></div></section>
 {passport_html(feeds)}
-<div class="road-strip" id="roadStrip" aria-hidden="true"><img id="roadVehicle" src="king-queen-bike.webp" alt="" loading="lazy"></div>
+<div class="road-strip" id="roadStrip" aria-hidden="true"><img class="road-veh" id="roadVehicle" src="king-queen-bike.webp" alt="" loading="lazy"><svg class="road-veh" id="vehTrain" viewBox="0 0 220 84" hidden><circle cx="168" cy="10" r="7" fill="#cfd6dd" opacity=".85"/><circle cx="182" cy="6" r="9" fill="#e6ebef" opacity=".7"/><rect x="18" y="18" width="46" height="40" rx="5" fill="#7a1f2b"/><rect x="24" y="25" width="24" height="20" rx="3" fill="#ffe9a8"/><rect x="64" y="30" width="104" height="28" rx="13" fill="#2456a6"/><rect x="150" y="14" width="16" height="20" fill="#333"/><rect x="144" y="10" width="28" height="8" rx="3" fill="#333"/><circle cx="176" cy="44" r="11" fill="#f2c94c"/><path d="M182 52 L214 72 L176 72Z" fill="#d4a72c"/><rect x="14" y="56" width="172" height="7" rx="3" fill="#4a2c14"/><circle cx="42" cy="70" r="12" fill="#222"/><circle cx="42" cy="70" r="5" fill="#f2c94c"/><circle cx="96" cy="72" r="10" fill="#222"/><circle cx="96" cy="72" r="4" fill="#f2c94c"/><circle cx="146" cy="72" r="10" fill="#222"/><circle cx="146" cy="72" r="4" fill="#f2c94c"/><path d="M78 38 l6-9 6 9 6-11 6 11 6-9 5 9z" fill="#f2c94c"/></svg><svg class="road-veh" id="vehBoat" viewBox="0 0 220 84" hidden><path d="M104 6 L104 52 L150 52Z" fill="#fff6dd"/><path d="M98 14 L98 52 L62 52Z" fill="#f4a9c4"/><rect x="100" y="4" width="5" height="54" fill="#7a4a21"/><path d="M105 5 l26 6-26 7z" fill="#e63946"/><path d="M96 22 l4-7 4 7 4-8 4 8 4-7 3 7z" fill="#f2c94c"/><path d="M28 56 H196 L176 78 H52Z" fill="#7a1f2b"/><path d="M28 56 H196 L190 64 H36Z" fill="#d4a72c"/><circle cx="76" cy="70" r="5" fill="#ffe9a8"/><circle cx="110" cy="70" r="5" fill="#ffe9a8"/><circle cx="144" cy="70" r="5" fill="#ffe9a8"/><path d="M8 82 q14-8 28 0 t28 0 t28 0 t28 0 t28 0 t28 0 t28 0" fill="none" stroke="#4aa3df" stroke-width="4" stroke-linecap="round"/></svg><svg class="road-veh veh-air" id="vehPlane" viewBox="0 0 220 84" hidden><path d="M14 44 Q60 30 128 30 L188 38 Q212 42 212 50 Q212 58 186 60 L120 62 Q48 62 14 54Z" fill="#eef3f8"/><path d="M20 46 L4 22 L30 24 L44 42Z" fill="#2456a6"/><path d="M96 58 L74 82 L104 82 L126 60Z" fill="#e63946"/><path d="M104 32 L88 12 L112 12 L126 31Z" fill="#f2c94c"/><circle cx="70" cy="46" r="5" fill="#7fc4e8"/><circle cx="92" cy="45" r="5" fill="#7fc4e8"/><circle cx="114" cy="45" r="5" fill="#7fc4e8"/><circle cx="136" cy="46" r="5" fill="#7fc4e8"/><path d="M168 38 q18 4 24 12-14 6-28 4z" fill="#7fc4e8"/><path d="M44 52 l5-8 5 8 5-9 5 9 5-8 4 8z" fill="#d4a72c"/></svg><svg class="road-veh veh-air" id="vehBalloon" viewBox="0 0 220 84" hidden><path d="M110 2 Q152 2 152 34 Q152 56 124 66 H96 Q68 56 68 34 Q68 2 110 2Z" fill="#e63946"/><path d="M110 2 Q128 4 128 34 Q128 54 118 66 H102 Q92 54 92 34 Q92 4 110 2Z" fill="#ffd166"/><path d="M84 8 Q96 22 96 66 H90 Q74 48 76 26Z" fill="#4aa3df" opacity=".8"/><path d="M136 8 Q124 22 124 66 H130 Q146 48 144 26Z" fill="#4aa3df" opacity=".8"/><path d="M98 40 l5-9 5 9 5-11 5 11 5-9 4 9z" fill="#f2c94c"/><path d="M96 66 L100 76 M124 66 L120 76" stroke="#7a4a21" stroke-width="3"/><rect x="98" y="74" width="24" height="10" rx="2" fill="#b07a3f"/></svg></div>
 {wonder_html}
 {top_actions()}
 {share_row(f"{SITE_URL}/", "ChanaUnleashed — Podcasts for outwork the algorithm!", "Share ChanaUnleashed")}
@@ -2710,9 +2859,24 @@ or read <a href="about.html">more about ChanaUnleashed</a>.</p>
 <script>
 (function(){{
 var h=new Date().getHours(),g=document.getElementById("kingGreeting");
-if(g){{var msg=h<5?"Good night, friend":h<12?"Good morning, friend":
+if(g){{/* Hello world: visitor language + visitor local time. */
+var hello={{ja:"\\u3053\\u3093\\u306B\\u3061\\u306F",si:"\\u0D86\\u0DBA\\u0DD4\\u0DB6\\u0DDD\\u0DC0\\u0DB1\\u0DCA",
+ta:"\\u0BB5\\u0BA3\\u0B95\\u0BCD\\u0B95\\u0BAE\\u0BCD",hi:"\\u0928\\u092E\\u0938\\u094D\\u0924\\u0947",
+bn:"\\u09B9\\u09CD\\u09AF\\u09BE\\u09B2\\u09CB",ur:"\\u0633\\u0644\\u0627\\u0645",
+ar:"\\u0645\\u0631\\u062D\\u0628\\u0627",fa:"\\u0633\\u0644\\u0627\\u0645",
+es:"Hola",fr:"Bonjour",de:"Hallo",pt:"Ol\\u00E1",it:"Ciao",nl:"Hallo",
+ko:"\\uC548\\uB155\\uD558\\uC138\\uC694",zh:"\\u4F60\\u597D",
+ru:"\\u041F\\u0440\\u0438\\u0432\\u0435\\u0442",id:"Halo",ms:"Halo",
+th:"\\u0E2A\\u0E27\\u0E31\\u0E2A\\u0E14\\u0E35",vi:"Xin ch\\u00E0o",
+tr:"Merhaba",pl:"Cze\\u015B\\u0107",uk:"\\u041F\\u0440\\u0438\\u0432\\u0456\\u0442",
+ml:"\\u0D28\\u0D2E\\u0D38\\u0D4D\\u0D15\\u0D3E\\u0D30\\u0D02",
+my:"\\u1019\\u1004\\u103A\\u1039\\u1002\\u101C\\u102C\\u1015\\u102C",
+km:"\\u179F\\u17BD\\u179A\\u179F\\u17D2\\u178F\\u17B8",
+ne:"\\u0928\\u092E\\u0938\\u094D\\u0915\\u093E\\u0930"}};
+var lang=(navigator.language||"en").toLowerCase().split("-")[0];
+var msg=h<5?"Good night, friend":h<12?"Good morning, friend":
 h<17?"Good afternoon, friend":h<21?"Good evening, friend":"Good night, friend";
-g.textContent=msg+" \\uD83D\\uDC51";}}
+g.textContent=(hello[lang]?hello[lang]+" \\u00B7 ":"")+msg+" \\uD83D\\uDC51";}}
 var wonders={wonder_json};
 if(wonders.length){{
 var now=new Date();
