@@ -1294,16 +1294,7 @@ color:var(--text);padding:.8rem 1rem;font-size:1rem;font-family:inherit}
 .sortbtn{background:var(--card);color:var(--gold2);border:1px solid var(--border);border-radius:12px;
 padding:.8rem 1.1rem;font-weight:800;cursor:pointer;font-family:inherit;font-size:.95rem}
 .sortbtn:hover{border-color:var(--gold)}
-.social{display:flex;flex-wrap:wrap;gap:.55rem;justify-content:center;align-items:center;margin:0 auto 1rem}
-.social a{display:inline-flex;align-items:center;justify-content:center;line-height:1.2;
-background:var(--card);border:1px solid var(--border);border-radius:999px;
-padding:.45rem .95rem;text-decoration:none;font-weight:700;color:var(--text)}
-.social a:hover{border-color:var(--gold);color:var(--gold2)}
-.social a.social-youtube{background:linear-gradient(180deg,#b30000,#7a0000);color:#ffe600;
-border:3px solid #ffe600;padding:.85rem 1.6rem;font-size:1.12rem;font-weight:900;
-box-shadow:0 8px 24px rgba(200,0,0,.45)}
-.social a.social-youtube:hover{background:linear-gradient(180deg,#990000,#660000);color:#ffe600}
-#toTop{position:fixed;right:1rem;bottom:1rem;z-index:20;background:var(--gold);color:#171106;
+#toTop{position:fixed;right:1rem;bottom:calc(78px + env(safe-area-inset-bottom));z-index:20;background:var(--gold);color:#171106;
 border:1px solid var(--gold);border-radius:999px;padding:.7rem 1rem;font-weight:900;cursor:pointer;
 font-family:inherit;display:none;box-shadow:0 6px 20px rgba(0,0,0,.45)}
 #toTop:hover{background:var(--gold2)}
@@ -1461,7 +1452,7 @@ header,main,footer{position:relative;z-index:2}
 /* King + Queen matched pairs, divided by person (8 transparent images).
    One random pair per visit; each pair does its own small story with
    still images moving + a prop appearing. Never blocks clicks. */
-#royalWalk{position:fixed;left:0;right:0;bottom:12px;height:118px;z-index:14;
+#royalWalk{position:fixed;left:0;right:0;bottom:80px;height:118px;z-index:14;
 pointer-events:none;overflow:visible;transition:opacity .6s}
 #royalWalk.near-footer{opacity:.1}
 .royal{position:absolute;bottom:0;height:104px;z-index:2;pointer-events:none}
@@ -1520,7 +1511,7 @@ background:var(--card);color:var(--text);border:1px solid var(--border);
 border-radius:8px;padding:.45rem .6rem;font-family:inherit}
 #HCB_comment_box a{color:var(--gold2)}
 @media(max-width:640px){.royal{height:80px}
-#royalWalk{bottom:8px;height:94px}#royalHeart{bottom:78px;font-size:18px}
+#royalWalk{bottom:76px;height:94px}#royalHeart{bottom:78px;font-size:18px}
 .royal-prop svg{transform:scale(.78);transform-origin:50% 100%}
 .road-strip{height:76px}.road-strip img{height:64px;max-width:200px}
 @keyframes kingStory{0%{left:-70px;opacity:0}4%{opacity:1}
@@ -1544,7 +1535,7 @@ transform-origin:50% 0}
 .para-sway svg{display:block;margin:0 auto}
 .para-sway img{height:98px;width:auto;display:block;margin:-14px auto 0;
 filter:drop-shadow(0 4px 8px rgba(0,0,0,.45))}
-.para-queen{position:absolute;bottom:12px;right:9%;height:96px;width:auto;
+.para-queen{position:absolute;bottom:80px;right:9%;height:96px;width:auto;
 filter:drop-shadow(0 4px 8px rgba(0,0,0,.45))}
 .para-heart{position:absolute;bottom:104px;right:calc(9% + 34px);font-size:26px;
 color:#e75480;opacity:0;text-shadow:0 2px 8px rgba(0,0,0,.35)}
@@ -1568,7 +1559,7 @@ to{transform:rotate(6deg) translateX(9px)}}
    (responsive grid, compact). Share-button pastel grid is the model.
    YouTube red/yellow prominence re-asserted after the shared rules. */
 :root{--btn-radius:12px;--btn-min-h:44px;--btn-pad:.55rem .9rem}
-.btn,.share-big a,.share-big button,.mood-chip,nav.main-nav a,.social a,
+.btn,.share-big a,.share-big button,.mood-chip,nav.main-nav a,.bottom-menu a,
 .sortbtn,.topic,.fav-btn,.sleep-btn,.radio-btn,.back,#toTop,
 .theme-switch button,.continue-btn,.fav-clear,.quiz-btn,.quote-btn,.mini-btn,.install-btn{
 border-radius:var(--btn-radius);min-height:var(--btn-min-h);
@@ -1577,7 +1568,7 @@ padding:var(--btn-pad);font-family:inherit;font-weight:800;font-size:.95rem;
 line-height:1.25;text-align:center;text-decoration:none;cursor:pointer;
 border:2px solid var(--border);transition:filter .15s,border-color .15s,background .15s}
 .btn:hover,.share-big a:hover,.share-big button:hover,.mood-chip:hover,
-nav.main-nav a:hover,.social a:hover,.sortbtn:hover,.topic:hover,
+nav.main-nav a:hover,.bottom-menu a:hover,.sortbtn:hover,.topic:hover,
 .fav-btn:hover,.sleep-btn:hover,.radio-btn:hover,.back:hover,
 .quiz-btn:hover,.quote-btn:hover,.mini-btn:hover,.install-btn:hover{filter:brightness(1.07)}
 button:focus-visible,a:focus-visible{outline:3px solid var(--gold2);outline-offset:2px}
@@ -1595,8 +1586,6 @@ nav.main-nav a:hover{border-color:var(--gold);color:var(--gold2)}
 .actions .btn,.watch-row .btn,.ep-links .btn{width:100%}
 .actions-top{display:grid;grid-template-columns:1fr 1fr;gap:.55rem}
 .actions-top .btn{width:100%}
-.social{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:.45rem;max-width:900px}
-.social a{width:100%}
 .mood-chips{display:grid;grid-template-columns:repeat(auto-fit,minmax(108px,1fr));gap:.45rem}
 .mood-chip{width:100%;color:#241c0e}
 .mood-tired{background:#e3defc;border-color:#b3a6e8}
@@ -1621,10 +1610,6 @@ box-shadow:0 8px 24px rgba(200,0,0,.45)}
 .btn-youtube:hover{background:linear-gradient(180deg,#990000,#660000);color:#ffe600}
 .actions-top .btn{font-size:1.15rem;padding:.95rem .6rem}
 .actions-top .btn-google{border:3px solid var(--gold)}
-.social a.social-youtube{background:linear-gradient(180deg,#b30000,#7a0000);color:#ffe600;
-border:3px solid #ffe600;font-size:1.05rem;font-weight:900;
-text-decoration:underline;text-underline-offset:4px}
-.social a.social-youtube:hover{background:linear-gradient(180deg,#990000,#660000);color:#ffe600}
 .btn-ytmusic{border:3px solid #ff4e45}
 .ep-links .btn-google{border:2px solid var(--gold)}
 /* Compact mood box: title + Choose same line, tight padding.
@@ -1672,7 +1657,7 @@ border-top:4px solid #e75480;border-radius:14px;padding:.85rem 1rem;margin:0 0 1
 html[data-theme="light"] nav.main-nav a{color:var(--text)}
 html[data-theme="light"] .radio-open{color:#8a6208}
 @media(prefers-reduced-motion:reduce){.btn,.share-big a,.share-big button,
-.mood-chip,nav.main-nav a,.social a,.fav-btn,.sleep-btn,.radio-btn{transition:none}}
+.mood-chip,nav.main-nav a,.bottom-menu a,.fav-btn,.sleep-btn,.radio-btn{transition:none}}
 
 /* ===== BATCH 3 ===== */
 /* Night sky (dark: stars + moon glow) / soft sun rays (light).
@@ -1702,12 +1687,16 @@ box-shadow:0 0 52px 24px rgba(255,205,70,.38)}
 @media(max-width:640px){#sky::after{width:38px;height:38px;top:118px;right:5%}
 html[data-theme="light"] #sky::after{width:44px;height:44px;top:108px}}
 /* Crown scroll progress: gold bar + small crown riding it */
-#scrollProgress{position:fixed;top:0;left:0;right:0;height:5px;z-index:40;
+#scrollProgress{position:fixed;top:0;left:0;right:0;height:4px;z-index:40;
 pointer-events:none;background:rgba(212,167,44,.16)}
 #scrollFill{height:100%;width:0;border-radius:0 4px 4px 0;
 background:linear-gradient(90deg,var(--gold),var(--gold2))}
-#scrollCrown{position:absolute;top:4px;left:0;font-size:19px;line-height:1;
-transform:translateX(-50%);filter:drop-shadow(0 2px 4px rgba(0,0,0,.55))}
+/* Exactly ONE crown: fixed-size clipped box, no filter/shadow
+   (drop-shadow on a fixed element smears into a crown trail on iOS). */
+#scrollCrown{position:absolute;top:5px;left:0;width:22px;height:22px;
+font-size:17px;line-height:22px;text-align:center;overflow:hidden;
+white-space:nowrap;contain:layout paint;pointer-events:none;
+transform:translateX(-50%)}
 /* Tap burst particles */
 .burst-p{position:fixed;z-index:35;pointer-events:none;line-height:1;
 will-change:transform,opacity}
@@ -1832,7 +1821,7 @@ will-change:transform,opacity}
 
 /* ===== BATCH 6: mini player + install/offline ===== */
 .mini-player{position:fixed;left:50%;transform:translateX(-50%);
-bottom:calc(.6rem + env(safe-area-inset-bottom));z-index:60;
+bottom:calc(70px + env(safe-area-inset-bottom));z-index:60;
 width:min(560px,calc(100vw - 1rem));display:flex;gap:.65rem;align-items:center;
 background:var(--card);border:2px solid var(--gold);border-radius:16px;
 padding:.5rem .6rem;box-shadow:0 12px 34px rgba(0,0,0,.5)}
@@ -1846,8 +1835,9 @@ white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mini-btn{background:#f7e7bd;border-color:#d9b95c;color:#5c4300;flex:0 0 auto}
 .mini-close{background:var(--card);color:var(--text);width:44px;padding:0}
-body.mini-on{padding-bottom:92px}
-body.mini-on #toTop{bottom:calc(92px + env(safe-area-inset-bottom))}
+body{padding-bottom:calc(78px + env(safe-area-inset-bottom))}
+body.mini-on{padding-bottom:calc(78px + 92px + env(safe-area-inset-bottom))}
+body.mini-on #toTop{bottom:calc(78px + 92px + env(safe-area-inset-bottom))}
 .install-row{display:flex;flex-wrap:wrap;gap:.45rem;justify-content:center}
 .install-btn{background:#d9f2df;border-color:#7fc98f;color:#14532d}
 .install-btn[hidden]{display:none}
@@ -1857,6 +1847,20 @@ background:#7a1f2b;color:#fff;font-weight:800;padding:.45rem .8rem}
 @media(max-width:640px){.mini-player img{width:42px;height:42px}
 .mini-btn{padding:.5rem .65rem}}
 @media(prefers-reduced-motion:reduce){.mini-btn,.install-btn{transition:none}}
+/* ===== FIX BATCH 7: bottom menu on every page (thumb easy).
+   Same one-button system; mini player + Top sit above it. ===== */
+.bottom-menu{position:fixed;left:50%;transform:translateX(-50%);bottom:0;
+z-index:55;width:min(640px,100%);display:grid;grid-template-columns:repeat(4,1fr);
+gap:.45rem;padding:.5rem .5rem calc(.5rem + env(safe-area-inset-bottom));
+background:var(--card);border-top:2px solid var(--gold);
+box-shadow:0 -8px 28px rgba(0,0,0,.45)}
+.bottom-menu a{background:var(--card2);color:var(--text);width:100%;
+padding:.5rem .25rem;font-size:.92rem}
+.bottom-menu a:hover{border-color:var(--gold);color:var(--gold2)}
+.bottom-menu a.active{background:var(--gold);border-color:var(--gold);color:#171106}
+#mood,#latest,#podcasts{scroll-margin-top:90px}
+@media(max-width:640px){.bottom-menu a{font-size:.86rem;padding:.5rem .1rem}}
+@media(prefers-reduced-motion:reduce){.bottom-menu a{transition:none}}
 
 """
 
@@ -1986,6 +1990,21 @@ def shell(title, description, path, body, og_image="", json_ld=None):
           f'<meta name="twitter:title" content="{html.escape(title, quote=True)}">\n'
           f'<meta name="twitter:description" content="{html.escape(description, quote=True)}">\n'
           f'<meta name="twitter:image" content="{esc_img}">')
+    # Bottom menu (every page): Podcasts / Latest / Mood / Favorites.
+    _active = ("favorites" if path == "favorites.html"
+               else "podcasts" if path in ("", "index.html")
+               or path.startswith("shows/") else "")
+    def _bm(key, href, label):
+        cls = ' class="active"' if _active == key else ""
+        cur = ' aria-current="page"' if _active == key else ""
+        return f'<a href="{href}"{cls}{cur}>{label}</a>'
+    bottom_menu = (
+        '<nav class="bottom-menu" aria-label="Bottom menu">'
+        + _bm("podcasts", f"{root}index.html#podcasts", "&#127911; Podcasts")
+        + _bm("latest", f"{root}index.html#latest", "&#10024; Latest")
+        + _bm("mood", f"{root}index.html#mood", "&#128150; Mood")
+        + _bm("favorites", f"{root}favorites.html", "&#10084; Favorites")
+        + "</nav>")
     icon_href = f"{root}favicon.png" if HAS_FAVICON else ICON_URL
     icon_type = ' type="image/png"' if HAS_FAVICON else ""
     ld = ""
@@ -2041,13 +2060,13 @@ if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)
 {body}
 </main>
 <footer>
-<nav class="social" aria-label="Social links">{''.join(f'<a class="social-youtube" href="{u}" target="_blank" rel="noopener">&#9654; {n}</a>' if n == "YouTube" else f'<a href="{u}" target="_blank" rel="noopener">{n}</a>' for n, u in SOCIALS)}</nav>
 <p>{html.escape(DISCLOSURE)}</p>
 <p>&copy; 2007 - 2026 ChanaUnleashed &middot; Podcasts for outwork the algorithm! &middot;
 <a href="{LINKTREE}" target="_blank" rel="noopener">linktr.ee/chanaunleashed</a></p>
 <p class="install-row"><button type="button" class="install-btn" id="installBtn" hidden>&#128242; Install ChanaUnleashed app</button><button type="button" class="install-btn" id="installDismiss" hidden>Not now</button></p>
 <p>Say hello in our <a href="{root}guestbook.html">Guestbook</a> — no email needed, tell us your country and your favourite episode.</p>
 </footer>
+{bottom_menu}
 <div id="miniPlayer" class="mini-player" role="region" aria-label="Mini player" hidden>
 <img id="miniCover" src="{root}favicon.png" alt="" loading="lazy">
 <div class="mini-info"><a class="mini-title" id="miniTitle" href="#">ChanaUnleashed</a>
@@ -2911,7 +2930,7 @@ btn.textContent=newest?"Sort: Newest first":"Sort: Oldest first";
         f'aria-pressed="false">{label}</button>'
         for k, label, _shows in MOODS)
     mood_html = (
-        '<section class="mood-picker" aria-label="Pick a show by mood">'
+        '<section class="mood-picker" id="mood" aria-label="Pick a show by mood">'
         '<h2>How you feel today? <span class="mood-choose">Choose &#128071;</span></h2>'
         f'<div class="mood-chips" role="group" aria-label="Mood choices">{mood_chips}</div>'
         '<div class="mood-radio" id="moodRadio" hidden>'
@@ -3031,8 +3050,8 @@ or read <a href="about.html">more about ChanaUnleashed</a>.</p>
 <div class="grid" id="searchGrid"></div>
 </div>
 {featured_html}
-<div class="grid">{''.join(show_cards)}</div>
-<h2>Latest episodes</h2>
+<div class="grid" id="podcasts">{''.join(show_cards)}</div>
+<h2 id="latest">Latest episodes</h2>
 <div class="grid">{latest_cards}</div>
 {passport_html(feeds)}
 {wonder_html}
