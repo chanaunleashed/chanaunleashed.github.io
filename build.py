@@ -3,7 +3,7 @@
 
 Stdlib only. Output: dist/
 Config: SITE_URL env var (no trailing slash), e.g.
-  SITE_URL=https://chanaunleashed.github.io python3 build.py
+  SITE_URL=https://chanaunleashed.com python3 build.py
 """
 import hashlib
 import html
@@ -21,13 +21,15 @@ from pathlib import Path
 from urllib.parse import quote, quote_plus, urljoin, urlparse
 
 SITE_URL = os.environ.get(
-    "SITE_URL", "https://chanaunleashed.github.io"
+    "SITE_URL", "https://chanaunleashed.com"
 ).rstrip("/")
 OUT = Path(__file__).parent / "dist"
 LINKTREE = "https://linktr.ee/chanaunleashed"
 ICON_URL = os.environ.get("ICON_URL", "https://d3t3ozftmdmh3i.cloudfront.net/staging/podcast_uploaded_nologo/47256364/47256364-1795454586241-b61be1ef892cd.jpg")
 FAVICON_SRC = Path(__file__).parent / "favicon.png"  # gold King, 512x512, in repo root
 HAS_FAVICON = FAVICON_SRC.exists()
+KING_GOLD_SRC = Path(__file__).parent / "king-gold.jpg"  # gold King hero background, repo root
+QUEEN_SRC = Path(__file__).parent / "queen.jpg"  # small Queen portrait, repo root
 ITUNES = "{http://www.itunes.com/dtds/podcast-1.0.dtd}"
 DISCLOSURE = (
     "Some links on this site are affiliate links. If you buy through them, "
@@ -56,6 +58,22 @@ SPOTIFY_IDS = {
     "someone-to-talk-to": "6vMxa3J76gRIh8bT6atIut",
     "spot-the-danger": "50t9lwiNNPb4Id8yskRqOO",
 }
+# YouTube podcast playlists (RSS-imported). Episodes are matched to videos
+# by normalised title at build time for the lazy YouTube player. Shows
+# without a known playlist ID fall back to the channel button.
+YOUTUBE_CHANNEL = "https://www.youtube.com/@ChanaUnleashed"
+YOUTUBE_PLAYLISTS = {
+    "fat-loss-healthy-food-and-fasting": "PLFfVxeZKe4KM",
+    "bedtime-stories": "PLU7dNkqEG-I0",
+    "night-mysteries": "PLeJdel7hBTM0",
+    "mindunleashed": "PLPMM5CtkHTG4",
+    "one-minute-wonder": "PLelp6Pk6Kr74",
+    "money-in-one-minute": "PLGNKfMaR0U4w",
+    "buddhism-for-modern-life": "PLRHpb510csTE",
+    "someone-to-talk-to": "PLT1lgcYVnnug",
+    "spot-the-danger": "PLRFSKsINsG7w",
+}
+
 # Soft accent colour per show: light shade only, dark eco kept, so visitors
 # can tell shows apart at a glance. Key = short class suffix.
 SHOW_ACCENTS = {
@@ -127,6 +145,205 @@ def top_actions(google_topic="", below=""):
     return (f'<div class="actions-top">{youtube_btn()}{google_btn(google_topic)}</div>'
             + below_row)
 
+def youtube_music_btn(ep_title, video_id=""):
+    """YouTube Music button: direct video when matched, else a search for
+    the episode so the button always lands somewhere useful."""
+    if video_id:
+        href = f"https://music.youtube.com/watch?v={video_id}"
+    else:
+        href = ("https://music.youtube.com/search?q="
+                + quote_plus(f"{ep_title} ChanaUnleashed"))
+    return (f'<a class="btn btn-outline btn-ytmusic" href="{html.escape(href, quote=True)}" '
+            'target="_blank" rel="noopener" aria-label="Listen on YouTube Music">'
+            '&#9654; YouTube Music</a>')
+
+
+def watch_row(slug, ep_title, video_id, spotify_btn):
+    """First-row play/listen/watch buttons. YouTube leads (it gives the
+    channel more chances than Spotify/Amazon), then YouTube Music,
+    Spotify, Apple where available."""
+    playlist_id = YOUTUBE_PLAYLISTS.get(slug, "")
+    if video_id:
+        yt_href = f"https://www.youtube.com/watch?v={video_id}"
+        yt_label = "&#9654; Watch on YouTube"
+    elif playlist_id:
+        yt_href = f"https://www.youtube.com/playlist?list={playlist_id}"
+        yt_label = "&#9654; Watch on YouTube"
+    else:
+        yt_href = YOUTUBE_CHANNEL
+        yt_label = "&#9654; Watch on YouTube"
+    yt_btn = (f'<a class="btn btn-youtube" href="{html.escape(yt_href, quote=True)}" '
+              'target="_blank" rel="noopener" aria-label="Watch this episode on YouTube">'
+              f'{yt_label}</a>')
+    return ('<div class="actions watch-row">' + yt_btn
+            + youtube_music_btn(ep_title, video_id)
+            + spotify_btn + apple_btn(slug) + "</div>")
+
+
+# Click-to-load YouTube facade: no iframe (and no YouTube cookies/tracking)
+# until the visitor presses play. Embed uses youtube-nocookie, no autoplay.
+YT_LAZY_SCRIPT = """<script>(function(){document.querySelectorAll(".yt-lazy").forEach(function(box){var btn=box.querySelector(".yt-play");if(!btn)return;btn.addEventListener("click",function(){var id=box.getAttribute("data-video-id");var f=document.createElement("iframe");f.src="https://www.youtube-nocookie.com/embed/"+id+"?rel=0";f.title=box.getAttribute("data-title")||"YouTube video";f.allow="accelerometer; encrypted-media; picture-in-picture";f.allowFullscreen=true;f.setAttribute("frameborder","0");box.innerHTML="";box.appendChild(f);box.classList.add("yt-loaded")})})})();</script>"""
+
+
+def yt_lazy_player(video_id, ep_title, cover=""):
+    thumb = cover or f"https://i.ytimg.com/vi/{video_id}/hqdefault.jpg"
+    return (
+        f'<div class="yt-lazy" data-video-id="{html.escape(video_id, quote=True)}" '
+        f'data-title="{html.escape(ep_title, quote=True)}">'
+        f'<img src="{html.escape(thumb, quote=True)}" alt="{html.escape(ep_title, quote=True)} on YouTube" loading="lazy">'
+        f'<button type="button" class="yt-play" aria-label="Play {html.escape(ep_title, quote=True)} on YouTube">'
+        '&#9654;<span>Watch on YouTube</span></button></div>'
+    )
+
+
+def normalize_title(text):
+    text = html.unescape(text or "").lower()
+    text = text.replace("\u2019", "'").replace("\u201c", '"').replace("\u201d", '"')
+    text = re.sub(r"\s*[|\u2013\u2014-]\s*chanaunleashed\s*$", "", text)
+    text = re.sub(r"[^a-z0-9]+", " ", text)
+    return re.sub(r"\s+", " ", text).strip()
+
+
+def fetch_youtube_videos(playlist_id):
+    """{normalised_title: video_id} for a YouTube playlist.
+
+    First tries the playlist RSS feed; if that fails or is empty, falls
+    back to parsing video ids/titles from the public playlist page.
+    Returns {} on any failure so the build never breaks."""
+    videos = {}
+    # 1) Playlist RSS
+    try:
+        url = f"https://www.youtube.com/feeds/videos.xml?playlist_id={playlist_id}"
+        req = urllib.request.Request(url, headers=BROWSER_UA)
+        with urllib.request.urlopen(req, timeout=20) as resp:
+            root = ET.fromstring(resp.read())
+        ns = {"a": "http://www.w3.org/2005/Atom",
+              "yt": "http://www.youtube.com/xml/schemas/2015"}
+        for entry in root.findall("a:entry", ns):
+            vid = entry.findtext("yt:videoId", default="", namespaces=ns)
+            title = entry.findtext("a:title", default="", namespaces=ns)
+            if vid and title:
+                videos.setdefault(normalize_title(title), vid)
+    except Exception as exc:
+        print(f"WARNING YouTube playlist RSS failed {playlist_id}: {exc}")
+    if videos:
+        return videos
+    # 2) Playlist page fallback (ytInitialData playlistVideoRenderer items)
+    try:
+        url = f"https://www.youtube.com/playlist?list={playlist_id}&hl=en&gl=US"
+        headers = dict(BROWSER_UA)
+        headers["Accept-Language"] = "en-US"
+        headers["Cookie"] = "CONSENT=YES+1"
+        req = urllib.request.Request(url, headers=headers)
+        with urllib.request.urlopen(req, timeout=20) as resp:
+            page = resp.read().decode("utf-8", "ignore")
+        pairs = re.findall(
+            r'"playlistVideoRenderer":\{"videoId":"([A-Za-z0-9_-]{6,})"'
+            r'.*?"title":\{"runs":\[\{"text":"((?:[^"\\]|\\.)*)"', page)
+        # Current playlist pages use lockupViewModel items instead.
+        for chunk in page.split('"lockupViewModel"')[1:]:
+            vid_m = re.search(r'"contentId":"([A-Za-z0-9_-]{6,})"', chunk)
+            title_m = re.search(r'"title":\{"content":"((?:[^"\\]|\\.)*)"', chunk)
+            if vid_m and title_m:
+                pairs.append((vid_m.group(1), title_m.group(1)))
+        for vid, raw_title in pairs:
+            try:
+                title = json.loads(f'"{raw_title}"')
+            except Exception:
+                title = raw_title
+            if vid and title:
+                videos.setdefault(normalize_title(title), vid)
+    except Exception as exc:
+        print(f"WARNING YouTube playlist page failed {playlist_id}: {exc}")
+    return videos
+
+
+HASHTAG_RE = re.compile(r"(?<![\w/&#])#[A-Za-z][A-Za-z0-9_]*")
+
+
+def strip_hashtags_html(desc_html):
+    """Remove hashtags from website episode pages (they stay on Spotify
+    and on the Topics page). Cleans up paragraphs left empty."""
+    cleaned = HASHTAG_RE.sub("", desc_html)
+    cleaned = re.sub(r"[ \t]{2,}", " ", cleaned)
+    cleaned = re.sub(r"<p>\s*</p>", "", cleaned)
+    cleaned = re.sub(r"<p>\s*<br>\s*</p>", "", cleaned)
+    return cleaned.strip()
+
+
+def strip_hashtags_text(text):
+    return re.sub(r"\s+", " ", HASHTAG_RE.sub("", text or "")).strip()
+
+
+def add_note_headings(desc_html):
+    """Safe automatic headings: a short standalone paragraph that reads
+    like a label (no sentence-ending punctuation, or bold-only) becomes
+    an <h3>. Everything else is left untouched."""
+    def repl(m):
+        inner = m.group(1).strip()
+        plain = re.sub(r"<[^>]+>", "", inner).strip()
+        bold_only = bool(re.fullmatch(r"<(strong|b)>.*</\1>", inner, re.S))
+        label_like = (
+            3 <= len(plain) <= 60
+            and not plain.endswith((".", "!", "?", ",", ";"))
+            and "http" not in plain
+            and len(plain.split()) <= 8
+        )
+        if bold_only or label_like:
+            return f"<h3>{plain}</h3>"
+        return m.group(0)
+    return re.sub(r"<p>(.*?)</p>", repl, desc_html, flags=re.S)
+
+
+def key_takeaways(raw_desc, limit=3):
+    """Three main points from the description's own first sentences.
+    Nothing invented: sentences are lifted as written, skipping links,
+    hashtags, affiliate/rights lines and calls to action."""
+    text = plain_text(raw_desc, limit=6000)
+    sentences = re.split(r"(?<=[.!?])\s+", text)
+    skip = ("http", "our pick", "affiliate", "disclosure", "follow us",
+            "subscribe", "share this", "rights reserved", "copyright",
+            "link in", "check the link", "amazon")
+    picks = []
+    for s in sentences:
+        s = strip_hashtags_text(s).strip(" \u2022-")
+        low = s.lower()
+        if not (40 <= len(s) <= 230):
+            continue
+        if any(k in low for k in skip):
+            continue
+        if s in picks:
+            continue
+        picks.append(s)
+        if len(picks) >= limit:
+            break
+    return picks
+
+
+def takeaways_box(raw_desc):
+    points = key_takeaways(raw_desc)
+    if not points:
+        return ""
+    items = "".join(f"<li>{html.escape(p)}</li>" for p in points)
+    return (f'<section class="takeaways" aria-label="Key takeaways">'
+            f"<h2>Key takeaways</h2><ul>{items}</ul></section>")
+
+
+def split_picks(desc_html):
+    """Split show notes at the affiliate 'Our picks' block so the
+    disclosure can sit directly above the product links at the bottom.
+    Returns (notes_html, picks_html)."""
+    m = re.search(r"our picks", desc_html, re.I)
+    if not m:
+        return desc_html, ""
+    start = desc_html.rfind("<p", 0, m.start())
+    h_start = desc_html.rfind("<h3", 0, m.start())
+    start = max(start, h_start)
+    if start <= 0:
+        return desc_html, ""
+    return desc_html[:start].strip(), desc_html[start:].strip()
+
+
 # One script wires up every big share row on a page; include it once only,
 # after the last share row, else handlers would attach twice.
 SHARE_SCRIPT = """<script>(function(){function copyLink(b,u,msg){var old=b.textContent;function done(){b.textContent=msg||"Copied!";setTimeout(function(){b.textContent=old},msg?3500:2000)}if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(u).then(done,function(){window.prompt("Copy this link:",u)})}else{window.prompt("Copy this link:",u)}}document.querySelectorAll("[data-copy]").forEach(function(b){b.addEventListener("click",function(){copyLink(b,b.getAttribute("data-copy"),b.getAttribute("data-copy-msg"))})});document.querySelectorAll("[data-share-main]").forEach(function(b){b.addEventListener("click",function(){var u=b.getAttribute("data-share-url"),t=b.getAttribute("data-share-title");if(navigator.share){navigator.share({title:t,text:t,url:u}).catch(function(){})}else{copyLink(b,u)}})});})();</script>"""
@@ -161,6 +378,23 @@ body{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--
 color:var(--text);line-height:1.65}
 a{color:var(--gold2)}
 a:focus-visible{outline:3px solid var(--gold2);outline-offset:2px}
+@media(pointer:fine){body{cursor:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'%3E%3Cpath d='M3 21 L5 8 L11 15 L14 5 L17 15 L23 8 L25 21 Z' fill='%23f2c94c' stroke='%237a5a00' stroke-width='1.5'/%3E%3Crect x='3' y='21' width='22' height='3' fill='%23d4a72c'/%3E%3C/svg%3E") 14 4,auto}
+a,button,input,select,textarea,label{cursor:pointer}}
+.king-greeting{color:var(--gold2);font-weight:800;letter-spacing:.04em;margin-bottom:.4rem}
+.king-vision{color:var(--gold2);font-style:italic;font-weight:700;margin-top:.9rem}
+.mood-picker{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;margin:0 0 1.4rem}
+.mood-picker .mood-label{font-weight:800;color:var(--muted)}
+.mood-chip{background:var(--card);border:1px solid var(--border);border-radius:999px;
+padding:.32rem .85rem;color:var(--text);text-decoration:none;font-weight:700;font-size:.92rem}
+.mood-chip:hover{border-color:var(--gold);color:var(--gold2)}
+.daily-wonder{display:grid;grid-template-columns:110px 1fr;gap:1.1rem;align-items:center;
+background:var(--card);border:1px solid var(--border);border-radius:14px;padding:1rem;margin-bottom:1.6rem}
+.daily-wonder .cover{border-radius:10px}
+.daily-wonder h2{margin:0 0 .25rem;font-size:1.05rem}
+.daily-wonder .feat-title{font-size:1.2rem;font-weight:900;line-height:1.25}
+.daily-wonder .feat-title a{color:var(--text);text-decoration:none}
+.daily-wonder .feat-title a:hover{color:var(--gold2)}
+@media(max-width:640px){.daily-wonder{grid-template-columns:84px 1fr}}
 header{border-bottom:1px solid var(--border);background:#120e07}
 .bar{max-width:1100px;margin:0 auto;padding:1rem 1.25rem;display:flex;flex-wrap:wrap;
 gap:.75rem;justify-content:space-between;align-items:center}
@@ -171,6 +405,19 @@ main{max-width:1100px;margin:0 auto;padding:2.25rem 1.25rem 3rem}
 h1{font-size:clamp(1.8rem,5vw,2.6rem);line-height:1.15;margin-bottom:.6rem}
 h2{font-size:1.45rem;margin:2.25rem 0 1rem;color:var(--gold2)}
 .subtitle{color:var(--muted);max-width:760px;margin-bottom:1.75rem}
+.home-hero{position:relative;border:1px solid var(--border);border-radius:18px;overflow:hidden;
+padding:2.2rem 2rem;margin-bottom:1.75rem;
+background:radial-gradient(rgba(212,175,55,.14) 1px,transparent 1.6px) 0 0/22px 22px,#14100a}
+.home-hero::before{content:"";position:absolute;inset:0;
+background:url("king-gold.jpg") right center/cover no-repeat;opacity:.55}
+.home-hero::after{content:"";position:absolute;inset:0;
+background:linear-gradient(90deg,rgba(13,11,8,.96) 0%,rgba(13,11,8,.88) 45%,rgba(13,11,8,.25) 75%,rgba(13,11,8,.05) 100%)}
+.home-hero>*{position:relative;z-index:1;max-width:640px}
+.home-hero .subtitle{color:#e9e0cd}
+.home-hero .notes{margin-bottom:0}
+@media(max-width:640px){.home-hero{padding:1.5rem 1.1rem}
+.home-hero::before{background-position:center top;background-size:cover;opacity:.4}
+.home-hero::after{background:linear-gradient(180deg,rgba(13,11,8,.55) 0%,rgba(13,11,8,.94) 55%)}}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:1.1rem}
 .card{background:var(--card);border:1px solid var(--border);border-radius:14px;
 padding:1rem;display:flex;flex-direction:column;gap:.6rem;text-decoration:none;color:var(--text)}
@@ -310,6 +557,139 @@ background:linear-gradient(180deg,var(--accent-soft,transparent),rgba(0,0,0,0) 7
 .prevnext[class*="show-"] a{border-top:3px solid var(--accent)}
 .prevnext[class*="show-"] .pn-label{color:var(--accent-text)}
 @media(max-width:640px){.page-head{padding:1rem 1rem .4rem}}
+/* Watch/listen first row, lazy YouTube player, takeaways, featured */
+.watch-row{align-items:stretch}
+.watch-row .btn-youtube{flex:2 1 220px;display:inline-flex;align-items:center;justify-content:center}
+.btn-ytmusic{border:3px solid #ff4e45;color:#ffb3ad}
+.btn-ytmusic:hover{background:var(--card2);color:#ffd0cc}
+.yt-section{max-width:900px;margin:0 auto 1.5rem}
+.yt-lazy{position:relative;aspect-ratio:16/9;background:#000;border:1px solid var(--border);
+border-radius:16px;overflow:hidden}
+.yt-lazy img{width:100%;height:100%;object-fit:cover;display:block;opacity:.92}
+.yt-lazy iframe{width:100%;height:100%;border:0;display:block}
+.yt-play{position:absolute;inset:0;width:100%;height:100%;background:rgba(0,0,0,.28);
+border:0;color:#ffe600;font-size:3.2rem;font-weight:900;cursor:pointer;font-family:inherit;
+display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.4rem;
+text-shadow:0 2px 14px rgba(0,0,0,.8)}
+.yt-play span{font-size:1.15rem;text-decoration:underline;text-underline-offset:4px}
+.yt-play:hover{background:rgba(0,0,0,.15)}
+.takeaways{background:var(--card2);border:1px solid var(--border);border-left:5px solid var(--gold);
+border-radius:14px;padding:1.1rem 1.3rem;max-width:760px;margin:1.75rem 0}
+.takeaways h2{margin:0 0 .6rem;font-size:1.2rem}
+.takeaways ul{margin:0 0 0 1.3rem}
+.takeaways li{margin:.35rem 0}
+.notes h3{color:var(--gold2);font-size:1.12rem;margin:1.6rem 0 .6rem}
+.audio-bottom{max-width:760px;margin:2.25rem 0 0}
+.audio-bottom h2{margin-bottom:.4rem}
+.featured{display:grid;grid-template-columns:minmax(200px,340px) 1fr;gap:1.6rem;align-items:center;
+background:linear-gradient(180deg,var(--accent-soft,rgba(212,167,44,.14)),var(--card) 70%);
+border:1px solid var(--accent,var(--gold));border-top:5px solid var(--accent,var(--gold));
+border-radius:18px;padding:1.4rem;margin:1.75rem 0}
+.featured .cover{border-radius:14px}
+.featured h2{margin:0 0 .5rem}
+.featured .feat-title{font-size:clamp(1.35rem,3.5vw,1.9rem);font-weight:900;line-height:1.2;margin-bottom:.5rem}
+.featured .feat-title a{color:var(--text);text-decoration:none}
+.featured .feat-title a:hover{color:var(--gold2)}
+@media(max-width:640px){.featured{grid-template-columns:1fr;padding:1rem}}
+/* Dark/light theme toggle (default dark) */
+#themeToggle{margin-left:1.25rem;background:var(--card);color:var(--gold2);
+border:1px solid var(--border);border-radius:999px;width:2.4rem;height:2.4rem;
+font-size:1.15rem;line-height:1;cursor:pointer;font-family:inherit;vertical-align:middle}
+#themeToggle:hover{border-color:var(--gold)}
+html[data-theme="light"]{--bg:#faf6ec;--card:#ffffff;--card2:#f3ead6;--text:#241c0e;
+--muted:#6b5a38;--gold:#c9971c;--gold2:#8a6208;--border:#ddd0ae}
+html[data-theme="light"] header{background:#fff8ea}
+html[data-theme="light"] .notes{color:#3a2f1c}
+html[data-theme="light"] .home-hero h1,html[data-theme="light"] .home-hero .subtitle,
+html[data-theme="light"] .home-hero .notes{color:#f5efe3}
+html[data-theme="light"] .home-hero .notes a{color:#f2c94c}
+html[data-theme="light"] .btn-ytmusic{color:#b3261e}
+html[data-theme="light"] .btn-ytmusic:hover{color:#8f1d17}
+html[data-theme="light"] .topic{color:var(--text)}
+html[data-theme="light"] .show-health{--accent-text:#1e6b2e}
+html[data-theme="light"] .show-bedtime{--accent-text:#5b3fa8}
+html[data-theme="light"] .show-night{--accent-text:#2456a6}
+html[data-theme="light"] .show-mind{--accent-text:#0f6f66}
+html[data-theme="light"] .show-wonder{--accent-text:#a85a10}
+html[data-theme="light"] .show-money{--accent-text:#5f6d14}
+html[data-theme="light"] .show-buddhism{--accent-text:#9c5a0e}
+html[data-theme="light"] .show-someone{--accent-text:#a83a63}
+html[data-theme="light"] .show-spot{--accent-text:#9c3a3a}
+html[data-theme="light"] .share-big a:hover,html[data-theme="light"] .share-big .share-copy:hover,
+html[data-theme="light"] .notes a:hover,html[data-theme="light"] .actions-top .btn-google:hover{color:#6d4d05}
+html[data-theme="light"] .mood-chip:hover,html[data-theme="light"] .daily-wonder .feat-title a:hover,
+html[data-theme="light"] .daily-wonder h2{color:#8a6208}
+/* Sakura rain + pile (canvas overlay, never blocks clicks) */
+#sakura{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:5}
+/* King + Queen bottom figures, rotating actions */
+#royalWalk{position:fixed;left:0;right:0;bottom:10px;height:72px;z-index:14;
+pointer-events:none;overflow:visible}
+.royal{position:absolute;bottom:12px;width:52px;height:52px;border-radius:50%;
+border:2px solid var(--gold);overflow:hidden;background:#fff;
+box-shadow:0 4px 14px rgba(0,0,0,.45)}
+.royal img{width:100%;height:100%;object-fit:cover;display:block;
+animation:royalBob .55s ease-in-out infinite alternate}
+@keyframes royalBob{from{transform:translateY(0) rotate(-2deg)}
+to{transform:translateY(-4px) rotate(2deg)}}
+#royalHeart{position:absolute;bottom:58px;left:calc(50% - 11px);font-size:22px;
+color:#e75480;opacity:0;text-shadow:0 2px 8px rgba(0,0,0,.35)}
+#royalBike{position:absolute;bottom:0;width:118px;height:44px;opacity:0}
+#royalBike .wheel{transform-origin:center;transform-box:fill-box;
+animation:wheelSpin .7s linear infinite}
+@keyframes wheelSpin{to{transform:rotate(360deg)}}
+.bubble{position:absolute;bottom:64px;border-radius:50%;opacity:0;
+border:1.5px solid rgba(150,200,255,.85);
+background:radial-gradient(circle at 32% 30%,rgba(255,255,255,.95),rgba(170,215,255,.18) 55%,rgba(170,215,255,.05));
+box-shadow:inset 0 0 6px rgba(255,255,255,.5)}
+/* Action 1: walk, meet, walk together */
+.act-walk #royalKing{animation:kingWalkMeet 24s linear infinite}
+.act-walk #royalQueen{animation:queenWalkMeet 24s linear infinite}
+.act-walk #royalHeart{animation:heartPop 24s linear infinite}
+@keyframes kingWalkMeet{0%{left:-70px}38%,54%{left:calc(50% - 58px)}
+90%,100%{left:calc(100% + 10px)}}
+@keyframes queenWalkMeet{0%{left:calc(100% + 10px)}38%,54%{left:calc(50% + 6px)}
+90%,100%{left:calc(100% + 74px)}}
+@keyframes heartPop{0%,39%{opacity:0;transform:scale(.4) translateY(6px)}
+44%,52%{opacity:1;transform:scale(1.15) translateY(0)}
+57%,100%{opacity:0;transform:scale(.6) translateY(-10px)}}
+/* Action 2: cycling together */
+.act-cycle #royalKing{bottom:30px;animation:kingCycle 24s linear infinite}
+.act-cycle #royalQueen{bottom:30px;animation:queenCycle 24s linear infinite}
+.act-cycle #royalBike{opacity:1;animation:bikeCycle 24s linear infinite}
+@keyframes kingCycle{0%{left:-70px}90%,100%{left:calc(100% + 10px)}}
+@keyframes queenCycle{0%{left:-134px}90%,100%{left:calc(100% - 54px)}}
+@keyframes bikeCycle{0%{left:-140px}90%,100%{left:calc(100% - 58px)}}
+/* Action 3: soap bubbles */
+.act-bubbles #royalKing{left:calc(50% - 58px)}
+.act-bubbles #royalQueen{left:calc(50% + 6px)}
+.act-bubbles .bubble{animation:bubbleFloat 3.6s ease-in infinite}
+.bubble.b1{left:calc(50% - 6px);width:16px;height:16px;animation-delay:0s!important}
+.bubble.b2{left:calc(50% + 14px);width:11px;height:11px;animation-delay:.8s!important}
+.bubble.b3{left:calc(50% - 24px);width:22px;height:22px;animation-delay:1.6s!important}
+.bubble.b4{left:calc(50% + 30px);width:13px;height:13px;animation-delay:2.3s!important}
+.bubble.b5{left:calc(50% + 2px);width:9px;height:9px;animation-delay:2.9s!important}
+@keyframes bubbleFloat{0%{opacity:0;transform:translate(0,0) scale(.6)}
+14%{opacity:.95}70%{opacity:.9}
+88%{opacity:.85;transform:translate(14px,-118px) scale(1.05)}
+92%{opacity:0;transform:translate(16px,-126px) scale(1.35)}
+100%{opacity:0;transform:translate(16px,-126px) scale(1.35)}}
+/* Action 4: holding hands, hearts */
+.act-hands #royalKing{left:calc(50% - 54px);animation:royalSway 2.4s ease-in-out infinite alternate}
+.act-hands #royalQueen{left:calc(50% + 2px);animation:royalSway 2.4s ease-in-out infinite alternate-reverse}
+.act-hands #royalHeart{animation:heartFloat 3s ease-in-out infinite}
+@keyframes royalSway{from{transform:rotate(-3deg)}to{transform:rotate(3deg)}}
+@keyframes heartFloat{0%{opacity:0;transform:translateY(8px) scale(.7)}
+30%,70%{opacity:1;transform:translateY(-4px) scale(1.1)}
+100%{opacity:0;transform:translateY(-18px) scale(.8)}}
+@media(max-width:640px){.royal{width:42px;height:42px}
+#royalWalk{bottom:6px;height:62px}#royalHeart{bottom:48px;font-size:18px}
+.act-walk #royalKing{animation-name:kingWalkMeet}
+@keyframes kingWalkMeet{0%{left:-60px}38%,54%{left:calc(50% - 48px)}
+90%,100%{left:calc(100% + 10px)}}
+@keyframes queenWalkMeet{0%{left:calc(100% + 10px)}38%,54%{left:calc(50% + 6px)}
+90%,100%{left:calc(100% + 62px)}}
+.act-bubbles #royalKing,.act-hands #royalKing{left:calc(50% - 48px)}}
+@media(prefers-reduced-motion:reduce){#sakura,#royalWalk{display:none}}
 """
 
 ALLOWED_TAGS = {"p", "br", "a", "strong", "b", "em", "i", "ul", "ol", "li", "blockquote"}
@@ -423,7 +803,20 @@ def shell(title, description, path, body, og_image="", json_ld=None):
     canonical = f"{SITE_URL}/{path}" if path else f"{SITE_URL}/"
     depth = path.count("/") if path else 0
     root = "../" * depth if depth else "./"
-    og = f'<meta property="og:image" content="{html.escape(og_image, quote=True)}">' if og_image else ""
+    # Link-preview thumbnail: episode/show cover when given, else gold King.
+    # Must be absolute or chat apps show a generic (green) icon.
+    preview_image = og_image or f"{SITE_URL}/favicon.png"
+    if preview_image.startswith("//"):
+        preview_image = "https:" + preview_image
+    elif preview_image.startswith("/"):
+        preview_image = SITE_URL + preview_image
+    esc_img = html.escape(preview_image, quote=True)
+    og = (f'<meta property="og:image" content="{esc_img}">\n'
+          f'<meta property="og:image:alt" content="{html.escape(title, quote=True)} — ChanaUnleashed">\n'
+          f'<meta name="twitter:card" content="summary_large_image">\n'
+          f'<meta name="twitter:title" content="{html.escape(title, quote=True)}">\n'
+          f'<meta name="twitter:description" content="{html.escape(description, quote=True)}">\n'
+          f'<meta name="twitter:image" content="{esc_img}">')
     icon_href = f"{root}favicon.png" if HAS_FAVICON else ICON_URL
     icon_type = ' type="image/png"' if HAS_FAVICON else ""
     ld = ""
@@ -437,6 +830,9 @@ def shell(title, description, path, body, og_image="", json_ld=None):
 <title>{html.escape(title)} | ChanaUnleashed</title>
 <meta name="description" content="{html.escape(description, quote=True)}">
 <meta name="theme-color" content="#0d0b08">
+<script>(function(){{try{{var t=localStorage.getItem("cu-theme");
+if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t);
+}}catch(e){{}}}})();</script>
 <link rel="manifest" href="{root}manifest.webmanifest">
 <link rel="apple-touch-icon" href="{icon_href}">
 <link rel="icon"{icon_type} href="{icon_href}">
@@ -462,6 +858,7 @@ def shell(title, description, path, body, og_image="", json_ld=None):
 <a href="{root}music.html">Music</a>
 <a href="{root}about.html">About</a>
 <a href="{LINKTREE}" target="_blank" rel="noopener">All Links</a>
+<button id="themeToggle" type="button" aria-label="Switch to light theme" title="Dark / light theme">&#9728;</button>
 </nav></div></header>
 <main>
 {body}
@@ -471,9 +868,99 @@ def shell(title, description, path, body, og_image="", json_ld=None):
 <p>{html.escape(DISCLOSURE)}</p>
 <p>&copy; {datetime.now(timezone.utc).year} ChanaUnleashed &middot; Podcasts for outwork the algorithm! &middot;
 <a href="{LINKTREE}" target="_blank" rel="noopener">linktr.ee/chanaunleashed</a></p>
+<p>Say hello to ChanaUnleashed: <a href="{LINKTREE}" target="_blank" rel="noopener">all our socials in one place</a> — tell us your country and your favourite episode.</p>
 </footer>
 <button id="toTop" type="button" aria-label="Back to top">&uarr; Top</button>
 <script>(function(){{var b=document.getElementById("toTop");function t(){{b.style.display=(window.scrollY>600)?"block":"none"}}window.addEventListener("scroll",t,{{passive:true}});t();b.addEventListener("click",function(){{window.scrollTo({{top:0,behavior:"smooth"}})}})}})();</script>
+<canvas id="sakura" aria-hidden="true"></canvas>
+<div id="royalWalk" class="act-walk" aria-hidden="true">
+<svg id="royalBike" viewBox="0 0 118 44" aria-hidden="true">
+<g fill="none" stroke="#8a6208" stroke-width="2.5">
+<circle class="wheel" cx="24" cy="32" r="11"/><circle class="wheel" cx="94" cy="32" r="11"/>
+<path d="M24 32 L48 14 L78 14 L94 32 L58 32 L48 14 M78 14 L70 32 M42 11 L54 11 M74 10 L84 10"/>
+</g><g stroke="#8a6208" stroke-width="1.4">
+<path class="wheel" d="M24 21 L24 43 M13 32 L35 32"/><path class="wheel" d="M94 21 L94 43 M83 32 L105 32"/>
+</g></svg>
+<div class="royal" id="royalKing"><img src="{root}king-gold.jpg" alt="" loading="lazy"></div>
+<div class="royal" id="royalQueen"><img src="{root}queen.jpg" alt="" loading="lazy"></div>
+<div id="royalHeart">&#10084;</div>
+<span class="bubble b1"></span><span class="bubble b2"></span><span class="bubble b3"></span>
+<span class="bubble b4"></span><span class="bubble b5"></span>
+</div>
+<script>
+(function(){{
+var btn=document.getElementById("themeToggle");
+function paint(){{var light=document.documentElement.getAttribute("data-theme")==="light";
+btn.innerHTML=light?"&#9790;":"&#9728;";
+btn.setAttribute("aria-label",light?"Switch to dark theme":"Switch to light theme");}}
+paint();
+btn.addEventListener("click",function(){{
+var light=document.documentElement.getAttribute("data-theme")==="light";
+var next=light?"dark":"light";
+document.documentElement.setAttribute("data-theme",next);
+try{{localStorage.setItem("cu-theme",next);}}catch(e){{}}
+paint();}});
+}})();
+(function(){{
+var box=document.getElementById("royalWalk");
+var acts=["act-walk","act-cycle","act-bubbles","act-hands"];
+var i=Math.floor(Math.random()*acts.length);
+function set(){{box.className=acts[i%acts.length];}}
+set();
+if(!window.matchMedia("(prefers-reduced-motion: reduce)").matches){{
+setInterval(function(){{i++;set();}},24000);}}
+}})();
+(function(){{
+if(window.matchMedia("(prefers-reduced-motion: reduce)").matches)return;
+var cv=document.getElementById("sakura"),ctx=cv.getContext("2d");
+var W=0,H=0,petals=[],pile=[],wind=0,windTarget=0,raf=0,last=0;
+var N=window.innerWidth<640?12:20,PILE_MAX=110;
+function size(){{W=cv.width=window.innerWidth;H=cv.height=window.innerHeight;}}
+size();window.addEventListener("resize",size);
+function newWind(){{windTarget=(Math.random()*2-1)*0.55;
+if(Math.random()<0.22)windTarget+=(Math.random()<0.5?-1:1)*0.8;
+setTimeout(newWind,6000+Math.random()*6000);}}
+newWind();
+function spawn(top){{return{{x:Math.random()*W,y:top?-20:Math.random()*H,
+r:5+Math.random()*6,vy:0.45+Math.random()*0.65,ph:Math.random()*6.28,
+rot:Math.random()*6.28,vr:(Math.random()-0.5)*0.03,
+hue:335+Math.random()*14,li:76+Math.random()*10}};}}
+for(var k=0;k<N;k++)petals.push(spawn(false));
+function drawPetal(x,y,r,rot,hue,li,alpha){{
+ctx.save();ctx.translate(x,y);ctx.rotate(rot);ctx.globalAlpha=alpha;
+ctx.fillStyle="hsl("+hue+",82%,"+li+"%)";
+ctx.beginPath();ctx.moveTo(0,-r);
+ctx.bezierCurveTo(r*0.9,-r*0.7,r*0.75,r*0.65,0,r);
+ctx.bezierCurveTo(-r*0.75,r*0.65,-r*0.9,-r*0.7,0,-r);
+ctx.fill();ctx.restore();}}
+function frame(t){{
+raf=requestAnimationFrame(frame);
+if(document.hidden)return;
+var dt=Math.min(50,t-(last||t));last=t;var s=dt/16.7;
+wind+=(windTarget-wind)*0.008*s;
+ctx.clearRect(0,0,W,H);
+for(var j=pile.length-1;j>=0;j--){{var q=pile[j];
+if(q.fade){{q.alpha-=0.008*s;if(q.alpha<=0){{pile.splice(j,1);continue;}}}}
+drawPetal(q.x,q.y,q.r,q.rot,q.hue,q.li,q.alpha);}}
+for(var m=0;m<petals.length;m++){{var p=petals[m];
+p.ph+=0.02*s;p.rot+=p.vr*s;
+p.x+=(wind+Math.sin(p.ph)*0.45)*s;p.y+=p.vy*s;
+if(p.x<-24)p.x=W+20;if(p.x>W+24)p.x=-20;
+var ground=H-7-Math.random()*Math.min(26,pile.length*0.32);
+if(p.y>=ground){{
+pile.push({{x:Math.max(8,Math.min(W-8,p.x)),y:ground,r:p.r,rot:p.rot,
+hue:p.hue,li:p.li,alpha:0.92,fade:false}});
+if(pile.length>PILE_MAX)pile[0].fade=true;
+petals[m]=spawn(true);continue;}}
+drawPetal(p.x,p.y,p.r,p.rot,p.hue,p.li,0.92);}}
+}}
+raf=requestAnimationFrame(frame);
+document.addEventListener("visibilitychange",function(){{
+if(document.hidden){{cancelAnimationFrame(raf);}}
+else{{last=0;raf=requestAnimationFrame(frame);}}}});
+}})();
+</script>
+<script data-goatcounter="https://chanaunleashed.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 </body>
 </html>
 """
@@ -628,6 +1115,10 @@ def build():
     OUT.mkdir(parents=True, exist_ok=True)
     if HAS_FAVICON:
         shutil.copyfile(FAVICON_SRC, OUT / "favicon.png")
+    if KING_GOLD_SRC.exists():
+        shutil.copyfile(KING_GOLD_SRC, OUT / "king-gold.jpg")
+    if QUEEN_SRC.exists():
+        shutil.copyfile(QUEEN_SRC, OUT / "queen.jpg")
 
     sitemap = ["", "music.html", "about.html"]
     show_cards = []
@@ -636,6 +1127,7 @@ def build():
     health_picks = {}
     topics = {}
     report = {}
+    youtube_report = {}
 
     for show in feeds:
         slug, title = show["slug"], show["title"]
@@ -665,7 +1157,8 @@ def build():
                     "title": ep_title, "slug": ep_slug, "date_iso": date_iso,
                     "date_label": date_label, "dt": dt, "audio": audio,
                     "cover": ep_cover or cover, "desc_html": sanitize(raw_desc),
-                    "desc_plain": plain_text(raw_desc), "raw_desc": raw_desc,
+                    "desc_plain": strip_hashtags_text(plain_text(raw_desc)),
+                    "raw_desc": raw_desc,
                     "duration": child_text(item, f"{ITUNES}duration"),
                     "link": child_text(item, "link"),
                     "show_slug": slug, "show_title": title,
@@ -678,6 +1171,20 @@ def build():
 
         episodes.sort(key=lambda e: e["dt"] or datetime.min.replace(tzinfo=timezone.utc), reverse=True)
         report[slug] = {"episodes": len(episodes), "error": error}
+        # Match episodes to YouTube videos by normalised title.
+        playlist_id = YOUTUBE_PLAYLISTS.get(slug, "")
+        yt_videos = fetch_youtube_videos(playlist_id) if playlist_id else {}
+        matched = 0
+        for ep in episodes:
+            ep["youtube_id"] = yt_videos.get(normalize_title(ep["title"]), "")
+            if ep["youtube_id"]:
+                matched += 1
+        youtube_report[slug] = {
+            "playlist_id": playlist_id, "videos_found": len(yt_videos),
+            "matched": matched, "episodes": len(episodes),
+        }
+        print(f"YouTube match {slug}: {matched}/{len(episodes)} episodes "
+              f"({len(yt_videos)} playlist videos)")
         for ep in episodes:
             for tag in re.findall(r"#([A-Za-z][A-Za-z0-9_]*)", ep["raw_desc"]):
                 topics.setdefault(tag, []).append(ep)
@@ -712,10 +1219,32 @@ def build():
                 f'alt="{html.escape(title, quote=True)} cover art" loading="lazy">'
                 if ep["cover"] else ""
             )
+            # Website notes: hashtags removed (Topics page keeps them),
+            # safe headings added, affiliate block split to the bottom so
+            # the disclosure sits directly above the product links.
+            desc_clean = add_note_headings(strip_hashtags_html(ep["desc_html"]))
+            notes_html, picks_html = split_picks(desc_clean)
+            has_affiliate = bool(picks_html) or "link.amazon" in ep["desc_html"] \
+                or slug == "fat-loss-healthy-food-and-fasting"
             disclosure_box = (
                 f'<div class="disclosure"><strong>Affiliate disclosure:</strong> {html.escape(DISCLOSURE)}</div>'
-                if slug == "fat-loss-healthy-food-and-fasting" else ""
+                if has_affiliate else ""
             )
+            picks_section = ""
+            if picks_html:
+                picks_section = (disclosure_box
+                                 + f'<div class="notes picks-notes">{picks_html}</div>')
+            elif disclosure_box:
+                picks_section = disclosure_box
+            yt_section = ""
+            if ep.get("youtube_id"):
+                yt_section = ('<section class="yt-section" aria-label="Watch on YouTube">'
+                              + yt_lazy_player(ep["youtube_id"], ep["title"], ep["cover"])
+                              + "</section>" + YT_LAZY_SCRIPT)
+            audio_section = ""
+            if player:
+                audio_section = ('<section class="audio-bottom" aria-label="Listen to the episode">'
+                                 "<h2>Listen to the episode</h2>" + player + "</section>")
             meta_bits = " &middot; ".join(
                 b for b in [html.escape(ep["date_label"]), html.escape(ep["duration"])] if b
             )
@@ -747,7 +1276,7 @@ def build():
             more = ""
             if len(episodes) > 1:
                 picks = [episodes[(idx + 1 + i) % len(episodes)] for i in range(min(6, len(episodes) - 1))]
-                more = ('<h2>More episodes</h2><div class="grid">'
+                more = ('<h2>Related episodes</h2><div class="grid">'
                         + "".join(ep_card(m, f'{m["slug"]}.html') for m in picks) + "</div>")
 
             body = f"""
@@ -755,13 +1284,16 @@ def build():
 <div class="hero page-head{accent_class(slug)}"><div>{cover_tag}</div><div>
 <h1>{html.escape(ep['title'])}</h1>
 <p class="subtitle">{html.escape(title)}{' &middot; ' + meta_bits if meta_bits else ''}</p>
-{player}
-{share_row_top}
 {ep_badges}
-{top_actions(ep['title'], spotify_btn + apple_btn(slug) + f'<a class="btn btn-outline" href="{LINKTREE}" target="_blank" rel="noopener">All Links</a>')}
+{watch_row(slug, ep['title'], ep.get('youtube_id', ''), spotify_btn)}
+{share_row_top}
+{top_actions(ep['title'], f'<a class="btn btn-outline" href="{LINKTREE}" target="_blank" rel="noopener">All Links</a>')}
 </div></div>
-{disclosure_box}
-<div class="notes">{ep['desc_html']}</div>
+{yt_section}
+{takeaways_box(ep['raw_desc'])}
+<div class="notes">{notes_html}</div>
+{audio_section}
+{picks_section}
 <p style="margin-top:2rem"><a class="btn" href="{LINKTREE}" target="_blank" rel="noopener">Follow ChanaUnleashed everywhere</a></p>
 {pn}
 {more}
@@ -858,15 +1390,85 @@ btn.textContent=newest?"Sort: Newest first":"Sort: Oldest first";
         ep_card(ep, f'shows/{ep["show_slug"]}/{ep["slug"]}.html', show_title=True)
         for ep in latest[:12]
     )
+    featured_html = ""
+    if latest:
+        f = latest[0]
+        f_href = f'shows/{f["show_slug"]}/{f["slug"]}.html'
+        f_cover = (
+            f'<a href="{f_href}"><img class="cover" src="{html.escape(f["cover"], quote=True)}" '
+            f'alt="{html.escape(f["title"], quote=True)} cover art" loading="lazy"></a>'
+            if f.get("cover") else ""
+        )
+        f_badges = '<div class="badges" style="margin:.6rem 0">' + "".join(
+            f'<span class="badge">{html.escape(x)}</span>'
+            for x in [f["show_title"], f["date_label"], f["duration"]] if x) + "</div>"
+        f_spotify = ""
+        f_host = (urlparse(f.get("link", "")).hostname or "").lower()
+        if f_host.endswith("spotify.com") and "/episode" in f["link"]:
+            f_spotify = (f'<a class="btn btn-outline" href="{html.escape(f["link"], quote=True)}" '
+                         'target="_blank" rel="noopener">&#9654; Listen on Spotify</a>')
+        featured_html = f"""
+<section class="featured{accent_class(f['show_slug'])}" aria-label="Featured episode">
+<div>{f_cover}</div><div>
+<h2>Featured episode</h2>
+<p class="feat-title"><a href="{f_href}">{html.escape(f['title'])}</a></p>
+{f_badges}
+<p class="subtitle">{html.escape(strip_hashtags_text(plain_text(f['raw_desc'], limit=220)))}</p>
+{watch_row(f['show_slug'], f['title'], f.get('youtube_id', ''), f_spotify)}
+<p><a class="btn" href="{f_href}">Open episode page</a></p>
+</div></section>"""
+    # Daily wonder: rotates by date through One Minute Wonder episodes
+    # already in build data. Server renders today's (UTC) pick as fallback;
+    # JS re-picks by the visitor's local date. No extra fetch.
+    wonder_eps = sorted(
+        (e for e in latest if e["show_slug"] == "one-minute-wonder"),
+        key=lambda e: (e["dt"] or datetime.min.replace(tzinfo=timezone.utc), e["slug"]),
+    )
+    wonder_html = ""
+    wonder_json = "[]"
+    if wonder_eps:
+        w = wonder_eps[datetime.now(timezone.utc).date().toordinal() % len(wonder_eps)]
+        w_href = f'shows/{w["show_slug"]}/{w["slug"]}.html'
+        w_cover = (
+            f'<a id="wonderCoverLink" href="{w_href}"><img class="cover" id="wonderCover" '
+            f'src="{html.escape(w["cover"], quote=True)}" '
+            f'alt="{html.escape(w["title"], quote=True)} cover art" loading="lazy"></a>'
+            if w.get("cover") else ""
+        )
+        wonder_html = f"""
+<section class="daily-wonder{accent_class('one-minute-wonder')}" aria-label="Daily wonder">
+{w_cover}<div>
+<h2>&#10024; Daily Wonder — one minute, one wonder</h2>
+<p class="feat-title"><a id="wonderTitle" href="{w_href}">{html.escape(w['title'])}</a></p>
+<p class="card-meta">A new wonder every day from One Minute Wonder with ChanaUnleashed.</p>
+</div></section>"""
+        wonder_json = json.dumps([
+            {"title": e["title"], "href": f'shows/{e["show_slug"]}/{e["slug"]}.html',
+             "cover": e.get("cover", "")}
+            for e in wonder_eps
+        ], ensure_ascii=False).replace("</", "<\\/")
     home_body = f"""
+<section class="home-hero" aria-label="ChanaUnleashed">
+<p class="king-greeting" id="kingGreeting">Welcome, friend &#128081;</p>
 <h1>Podcasts for outwork the algorithm!</h1>
 <p class="subtitle">Nine original ChanaUnleashed shows: health, sleep, mystery, psychology,
 wonders, money, Buddhism, friendly company, and personal safety. Every episode has its own
 page here, updated automatically.</p>
-<p class="notes" style="margin-bottom:1.75rem">ChanaUnleashed is a podcaster, entrepreneur
+<p class="notes">ChanaUnleashed is a podcaster, entrepreneur
 and creator based in Tokyo, Japan, making honest, friendly podcasts for your day and your
 night — plus daily media and original lo-fi and ambient music. Start with any show below,
 or read <a href="about.html">more about ChanaUnleashed</a>.</p>
+<p class="king-vision">A living reference for how creativity works with technology — daily podcasts, music and art, built and updated automatically.</p>
+</section>
+<nav class="mood-picker" aria-label="Pick a show by mood">
+<span class="mood-label">I feel&hellip;</span>
+<a class="mood-chip" href="shows/bedtime-stories/index.html">&#128564; tired</a>
+<a class="mood-chip" href="shows/buddhism-for-modern-life/index.html">&#129496; stressed</a>
+<a class="mood-chip" href="shows/one-minute-wonder/index.html">&#129300; curious</a>
+<a class="mood-chip" href="shows/someone-to-talk-to/index.html">&#128153; sad</a>
+<a class="mood-chip" href="shows/money-in-one-minute/index.html">&#128522; happy</a>
+</nav>
+{wonder_html}
 {top_actions()}
 {share_row(f"{SITE_URL}/", "ChanaUnleashed — Podcasts for outwork the algorithm!", "Share ChanaUnleashed")}
 <div class="toolbar">
@@ -878,6 +1480,7 @@ or read <a href="about.html">more about ChanaUnleashed</a>.</p>
 <p class="subtitle" id="searchCount"></p>
 <div class="grid" id="searchGrid"></div>
 </div>
+{featured_html}
 <div class="grid">{''.join(show_cards)}</div>
 <h2>Latest episodes</h2>
 <div class="grid">{latest_cards}</div>
@@ -885,6 +1488,25 @@ or read <a href="about.html">more about ChanaUnleashed</a>.</p>
 {top_actions()}
 <h2>Share ChanaUnleashed</h2>
 {share_row(f"{SITE_URL}/", "ChanaUnleashed — Podcasts for outwork the algorithm!", "Share ChanaUnleashed")}
+<script>
+(function(){{
+var h=new Date().getHours(),g=document.getElementById("kingGreeting");
+if(g){{var msg=h<5?"Good night, friend":h<12?"Good morning, friend":
+h<17?"Good afternoon, friend":h<21?"Good evening, friend":"Good night, friend";
+g.textContent=msg+" \\uD83D\\uDC51";}}
+var wonders={wonder_json};
+if(wonders.length){{
+var now=new Date();
+var day=Math.floor(Date.UTC(now.getFullYear(),now.getMonth(),now.getDate())/86400000);
+var w=wonders[((day%wonders.length)+wonders.length)%wonders.length];
+var t=document.getElementById("wonderTitle");
+if(t){{t.textContent=w.title;t.href=w.href;}}
+var cl=document.getElementById("wonderCoverLink"),ci=document.getElementById("wonderCover");
+if(cl)cl.href=w.href;
+if(ci&&w.cover){{ci.src=w.cover;ci.alt=w.title+" cover art";}}
+}}
+}})();
+</script>
 {SHARE_SCRIPT}
 <script>
 (function(){{
@@ -1146,7 +1768,11 @@ teach about, in one place. {len(pick_cards)} picks.</p>
         f"User-agent: *\nAllow: /\nSitemap: {SITE_URL}/sitemap.xml\n", encoding="utf-8"
     )
     total = sum(v["episodes"] for v in report.values())
-    print(json.dumps({"site_url": SITE_URL, "shows": report, "total_episodes": total}, indent=2))
+    yt_matched = sum(v["matched"] for v in youtube_report.values())
+    print(json.dumps({"site_url": SITE_URL, "shows": report,
+                      "total_episodes": total,
+                      "youtube": youtube_report,
+                      "youtube_matched": yt_matched}, indent=2))
 
 
 if __name__ == "__main__":
