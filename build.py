@@ -30,8 +30,10 @@ FAVICON_SRC = Path(__file__).parent / "favicon.png"  # gold King, 512x512, in re
 HAS_FAVICON = FAVICON_SRC.exists()
 KING_GOLD_SRC = Path(__file__).parent / "king-gold.jpg"  # gold King hero background, repo root
 QUEEN_SRC = Path(__file__).parent / "queen.jpg"  # small Queen portrait, repo root
-ROYAL_IMGS = ["king-full-1.webp", "king-full-2.webp", "king-full-3.webp",
-              "king-full-4.webp", "queen-full.webp",
+ROYAL_IMGS = ["king-royal.webp", "queen-royal.webp",
+              "king-beach.webp", "queen-beach.webp",
+              "king-evening.webp", "queen-evening.webp",
+              "king-picnic.webp", "queen-picnic.webp",
               "king-queen-bike.webp", "king-queen-car.webp"]  # repo root
 ITUNES = "{http://www.itunes.com/dtds/podcast-1.0.dtd}"
 DISCLOSURE = (
@@ -103,7 +105,7 @@ SOCIALS = [
     ("TikTok", "https://www.tiktok.com/@chanaunleashed"),
     ("Pinterest", "https://www.pinterest.com/chanaunleashed"),
     ("Medium", "https://medium.com/@chanaunleashed"),
-    ("All Links", LINKTREE),
+    ("More from ChanaUnleashed", LINKTREE),
 ]
 
 
@@ -143,7 +145,7 @@ def apple_btn(slug):
 
 def top_actions(google_topic="", below=""):
     """Top line half-half: Watch on YouTube + Search on Google, each 50%.
-    Other buttons (Spotify/Apple/All Links) sit compact in the row below."""
+    Other buttons (Spotify/Apple/more links) sit compact in the row below."""
     below_row = f'<div class="actions">{below}</div>' if below else ""
     return (f'<div class="actions-top">{youtube_btn()}{google_btn(google_topic)}</div>'
             + below_row)
@@ -195,7 +197,7 @@ def yt_lazy_player(video_id, ep_title, cover=""):
         f'data-title="{html.escape(ep_title, quote=True)}">'
         f'<img src="{html.escape(thumb, quote=True)}" alt="{html.escape(ep_title, quote=True)} on YouTube" loading="lazy">'
         f'<button type="button" class="yt-play" aria-label="Play {html.escape(ep_title, quote=True)} on YouTube">'
-        '&#9654;<span>Watch on YouTube</span></button></div>'
+        '&#9654;<span>Play episode</span></button></div>'
     )
 
 
@@ -352,7 +354,7 @@ def split_picks(desc_html):
 SHARE_SCRIPT = """<script>(function(){function copyLink(b,u,msg){var old=b.textContent;function done(){b.textContent=msg||"Copied!";setTimeout(function(){b.textContent=old},msg?3500:2000)}if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(u).then(done,function(){window.prompt("Copy this link:",u)})}else{window.prompt("Copy this link:",u)}}document.querySelectorAll("[data-copy]").forEach(function(b){b.addEventListener("click",function(){copyLink(b,b.getAttribute("data-copy"),b.getAttribute("data-copy-msg"))})});document.querySelectorAll("[data-share-main]").forEach(function(b){b.addEventListener("click",function(){var u=b.getAttribute("data-share-url"),t=b.getAttribute("data-share-title");if(navigator.share){navigator.share({title:t,text:t,url:u}).catch(function(){})}else{copyLink(b,u)}})});})();</script>"""
 
 
-def share_row(page_url, share_title, button_label):
+def share_row(page_url, share_title, button_label, extra_class=""):
     """Big share row: main share/copy + WhatsApp/Facebook/X/Threads/
     TikTok/Instagram/Copy link. TikTok and Instagram have no web share
     URL, so those buttons copy the link for pasting in the app."""
@@ -362,7 +364,7 @@ def share_row(page_url, share_title, button_label):
     title_attr = html.escape(share_title, quote=True)
     url_attr = html.escape(page_url, quote=True)
     return f"""
-<div class="share-big" aria-label="{html.escape(button_label, quote=True)}">
+<div class="share-big{extra_class}" aria-label="{html.escape(button_label, quote=True)}">
 <button type="button" class="share-main" data-share-main data-share-title="{title_attr}" data-share-url="{url_attr}">&#128279; {html.escape(button_label)}</button>
 <a class="share-whatsapp" href="https://wa.me/?text={text_q}%20{url_q}" target="_blank" rel="noopener">WhatsApp</a>
 <a class="share-facebook" href="https://www.facebook.com/sharer/sharer.php?u={url_q}" target="_blank" rel="noopener">Facebook</a>
@@ -381,8 +383,8 @@ body{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--
 color:var(--text);line-height:1.65}
 a{color:var(--gold2)}
 a:focus-visible{outline:3px solid var(--gold2);outline-offset:2px}
-@media(pointer:fine){body{cursor:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'%3E%3Cpath d='M3 21 L5 8 L11 15 L14 5 L17 15 L23 8 L25 21 Z' fill='%23f2c94c' stroke='%237a5a00' stroke-width='1.5'/%3E%3Crect x='3' y='21' width='22' height='3' fill='%23d4a72c'/%3E%3C/svg%3E") 14 4,auto}
-a,button,input,select,textarea,label{cursor:pointer}}
+@media(pointer:fine){body,a,button,label,select{cursor:url("data:image/webp;base64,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") 26 2,auto}
+input,textarea{cursor:text}}
 .king-greeting{color:var(--gold2);font-weight:800;letter-spacing:.04em;margin-bottom:.4rem}
 .king-vision{color:var(--gold2);font-style:italic;font-weight:700;margin-top:.9rem}
 .mood-picker{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;margin:0 0 1.4rem}
@@ -561,8 +563,22 @@ background:linear-gradient(180deg,var(--accent-soft,transparent),rgba(0,0,0,0) 7
 .prevnext[class*="show-"] .pn-label{color:var(--accent-text)}
 @media(max-width:640px){.page-head{padding:1rem 1rem .4rem}}
 /* Watch/listen first row, lazy YouTube player, takeaways, featured */
-.watch-row{align-items:stretch}
-.watch-row .btn-youtube{flex:2 1 220px;display:inline-flex;align-items:center;justify-content:center}
+.watch-row{align-items:stretch;gap:.45rem;margin:.6rem 0 .45rem}
+.watch-row .btn{flex:1 1 0;display:inline-flex;align-items:center;justify-content:center;
+text-align:center;padding:.5rem .35rem;font-size:.92rem;border-radius:11px;line-height:1.25}
+.watch-row .btn-youtube{flex:1.3 1 0;border-width:2px;padding:.5rem .35rem;font-size:.96rem}
+.ep-links{display:flex;gap:.45rem;margin:0 0 1rem;align-items:stretch}
+.ep-links .btn{flex:1 1 0;display:inline-flex;align-items:center;justify-content:center;
+text-align:center;padding:.5rem .35rem;font-size:.92rem;border-radius:11px;line-height:1.25}
+.ep-links .btn-google{border:2px solid var(--gold);color:var(--gold2)}
+.ep-links .btn-google:hover{background:var(--card2);color:#ffe08a}
+.share-compact{gap:.4rem;margin:.7rem 0 .2rem}
+.share-compact .share-main{flex:1.5 1 130px;padding:.48rem .6rem;font-size:.92rem;border-radius:11px}
+.share-compact a,.share-compact .share-copy{flex:1 1 76px;padding:.48rem .35rem;
+font-size:.88rem;border-radius:11px}
+@media(max-width:640px){.watch-row .btn{flex:1 1 42%}
+.share-compact .share-main{flex:1 1 100%}
+.share-compact a,.share-compact .share-copy{flex:1 1 21%}}
 .btn-ytmusic{border:3px solid #ff4e45;color:#ffb3ad}
 .btn-ytmusic:hover{background:var(--card2);color:#ffd0cc}
 .yt-section{max-width:900px;margin:0 auto 1.5rem}
@@ -632,84 +648,77 @@ html[data-theme="light"] .daily-wonder h2{color:#8a6208}
 /* Sakura rain + pile (canvas overlay, never blocks clicks) */
 header,main,footer{position:relative;z-index:2}
 #sakura{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:1;opacity:.55}
-/* King + Queen full-body bottom figures, rotating actions (no cycling).
-   Vehicles live in the home road strip, never here. */
-#royalWalk{position:fixed;left:0;right:0;bottom:14px;height:104px;z-index:14;
+/* King + Queen matched pairs, divided by person (8 transparent images).
+   One random pair per visit; each pair does its own small story with
+   still images moving + a prop appearing. Never blocks clicks. */
+#royalWalk{position:fixed;left:0;right:0;bottom:12px;height:118px;z-index:14;
 pointer-events:none;overflow:visible;transition:opacity .6s}
 #royalWalk.near-footer{opacity:.1}
-#royalWalk.near-footer .royal{pointer-events:none}
-.royal{position:absolute;bottom:0;height:96px;pointer-events:auto}
+.royal{position:absolute;bottom:0;height:104px;z-index:2;pointer-events:none}
 .royal img{height:100%;width:auto;display:block;transform-origin:50% 100%;
 transition:transform .35s ease;animation:royalBob .55s ease-in-out infinite alternate;
 filter:drop-shadow(0 4px 8px rgba(0,0,0,.45))}
-.royal:hover img,.royal:active img{animation:none;transform:scale(1.3)}
+#royalWalk.royal-big .royal img{transform:scale(1.32)}
 @keyframes royalBob{from{transform:translateY(0) rotate(-1.5deg)}
 to{transform:translateY(-4px) rotate(1.5deg)}}
-#royalHeart{position:absolute;bottom:88px;left:calc(50% - 11px);font-size:22px;
-color:#e75480;opacity:0;text-shadow:0 2px 8px rgba(0,0,0,.35)}
-.bubble{position:absolute;bottom:92px;border-radius:50%;opacity:0;
-border:1.5px solid rgba(150,200,255,.85);
-background:radial-gradient(circle at 32% 30%,rgba(255,255,255,.95),rgba(170,215,255,.18) 55%,rgba(170,215,255,.05));
-box-shadow:inset 0 0 6px rgba(255,255,255,.5)}
-/* Action 1: walk, meet, walk together */
-.act-walk #royalKing{animation:kingWalkMeet 24s linear infinite}
-.act-walk #royalQueen{animation:queenWalkMeet 24s linear infinite}
-.act-walk #royalHeart{animation:heartPop 24s linear infinite}
-@keyframes kingWalkMeet{0%{left:-90px}38%,54%{left:calc(50% - 92px)}
-90%,100%{left:calc(100% + 10px)}}
-@keyframes queenWalkMeet{0%{left:calc(100% + 10px)}38%,54%{left:calc(50% + 4px)}
-90%,100%{left:calc(100% + 96px)}}
-@keyframes heartPop{0%,39%{opacity:0;transform:scale(.4) translateY(6px)}
-44%,52%{opacity:1;transform:scale(1.15) translateY(0)}
-57%,100%{opacity:0;transform:scale(.6) translateY(-10px)}}
-/* Action 2: soap bubbles */
-.act-bubbles #royalKing{left:calc(50% - 92px)}
-.act-bubbles #royalQueen{left:calc(50% + 4px)}
-.act-bubbles .bubble{animation:bubbleFloat 3.6s ease-in infinite}
-.bubble.b1{left:calc(50% - 6px);width:16px;height:16px;animation-delay:0s!important}
-.bubble.b2{left:calc(50% + 14px);width:11px;height:11px;animation-delay:.8s!important}
-.bubble.b3{left:calc(50% - 24px);width:22px;height:22px;animation-delay:1.6s!important}
-.bubble.b4{left:calc(50% + 30px);width:13px;height:13px;animation-delay:2.3s!important}
-.bubble.b5{left:calc(50% + 2px);width:9px;height:9px;animation-delay:2.9s!important}
-@keyframes bubbleFloat{0%{opacity:0;transform:translate(0,0) scale(.6)}
-14%{opacity:.95}70%{opacity:.9}
-88%{opacity:.85;transform:translate(14px,-118px) scale(1.05)}
-92%{opacity:0;transform:translate(16px,-126px) scale(1.35)}
-100%{opacity:0;transform:translate(16px,-126px) scale(1.35)}}
-/* Action 3: holding hands, hearts */
-.act-hands #royalKing{left:calc(50% - 88px);animation:royalSway 2.4s ease-in-out infinite alternate}
-.act-hands #royalQueen{left:calc(50% + 2px);animation:royalSway 2.4s ease-in-out infinite alternate-reverse}
-.act-hands #royalHeart{animation:heartFloat 3s ease-in-out infinite}
-@keyframes royalSway{from{transform:rotate(-2.5deg)}to{transform:rotate(2.5deg)}}
-@keyframes heartFloat{0%{opacity:0;transform:translateY(8px) scale(.7)}
-30%,70%{opacity:1;transform:translateY(-4px) scale(1.1)}
-100%{opacity:0;transform:translateY(-18px) scale(.8)}}
-/* Home road-divider strip: vehicle drives across ONCE when scrolled into view */
+#royalHeart{position:absolute;bottom:100px;left:calc(50% - 11px);z-index:3;font-size:22px;
+color:#e75480;opacity:0;text-shadow:0 2px 8px rgba(0,0,0,.35);
+animation:heartPop 26s linear infinite}
+.royal-prop{position:absolute;bottom:0;left:50%;z-index:1;opacity:0;pointer-events:none;
+transform:translateX(-50%) translateY(14px) scale(.7);transform-origin:50% 100%;
+animation:propStory 26s ease-in-out infinite;filter:drop-shadow(0 4px 8px rgba(0,0,0,.4))}
+.royal-prop svg{display:block}
+.story-royal .prop-royal,.story-beach .prop-beach,
+.story-evening .prop-evening,.story-picnic .prop-picnic{animation-name:propStory}
+.royal-prop:not(.prop-royal):not(.prop-beach):not(.prop-evening):not(.prop-picnic){display:none}
+#royalWalk:not(.story-royal) .prop-royal,#royalWalk:not(.story-beach) .prop-beach,
+#royalWalk:not(.story-evening) .prop-evening,#royalWalk:not(.story-picnic) .prop-picnic{display:none}
+#royalKing{animation:kingStory 26s linear infinite}
+#royalQueen{animation:queenStory 26s linear infinite}
+@keyframes kingStory{0%{left:-90px;opacity:0}4%{opacity:1}
+34%,68%{left:calc(50% - 118px);opacity:1}
+78%{left:calc(50% - 96px)}96%,100%{left:calc(100% + 12px);opacity:1}}
+@keyframes queenStory{0%{left:calc(100% + 12px);opacity:0}4%{opacity:1}
+34%,68%{left:calc(50% + 30px);opacity:1}
+78%{left:calc(50% + 52px)}96%,100%{left:calc(100% + 110px);opacity:1}}
+@keyframes propStory{0%,30%{opacity:0;transform:translateX(-50%) translateY(14px) scale(.7)}
+40%,68%{opacity:1;transform:translateX(-50%) translateY(0) scale(1)}
+78%,100%{opacity:0;transform:translateX(-50%) translateY(10px) scale(.85)}}
+@keyframes heartPop{0%,40%{opacity:0;transform:scale(.4) translateY(6px)}
+47%,62%{opacity:1;transform:scale(1.15) translateY(0)}
+70%,100%{opacity:0;transform:scale(.6) translateY(-10px)}}
+/* Home road-divider strip: vehicle drives across ONCE when scrolled into
+   view, front-first in whichever direction it travels. Car art faces
+   LEFT, bike art faces RIGHT; JS adds .flip when needed. */
 .road-strip{position:relative;height:88px;margin:0 0 1.6rem;overflow:hidden;
 border-top:1px solid var(--border);border-bottom:1px solid var(--border);
 background:linear-gradient(180deg,transparent 62%,rgba(212,167,44,.08) 62%)}
 .road-strip::after{content:"";position:absolute;left:0;right:0;bottom:16px;
 border-top:3px dashed rgba(212,167,44,.55)}
-.road-strip img{position:absolute;bottom:4px;left:-260px;height:76px;width:auto;
-max-width:230px;object-fit:contain;pointer-events:none;
+.road-strip img{position:absolute;bottom:4px;left:-270px;height:76px;width:auto;
+max-width:240px;object-fit:contain;pointer-events:none;
 filter:drop-shadow(0 4px 8px rgba(0,0,0,.45))}
-.road-strip.drive img{animation:roadDrive 7.5s linear forwards}
-@keyframes roadDrive{from{left:-260px}to{left:calc(100% + 20px)}}
+.road-strip img.flip{transform:scaleX(-1)}
+.road-strip.drive-ltr img{animation:roadDriveLTR 7.5s linear forwards}
+.road-strip.drive-rtl img{animation:roadDriveRTL 7.5s linear forwards}
+@keyframes roadDriveLTR{from{left:-270px}to{left:calc(100% + 20px)}}
+@keyframes roadDriveRTL{from{left:calc(100% + 20px)}to{left:-270px}}
 /* Guestbook (HTML Comment Box) theme fit */
 #HCB_comment_box{color:var(--text)}
 #HCB_comment_box textarea,#HCB_comment_box input[type="text"]{
 background:var(--card);color:var(--text);border:1px solid var(--border);
 border-radius:8px;padding:.45rem .6rem;font-family:inherit}
 #HCB_comment_box a{color:var(--gold2)}
-@media(max-width:640px){.royal{height:74px}
-#royalWalk{bottom:10px;height:82px}#royalHeart{bottom:66px;font-size:18px}
-.bubble{bottom:70px}.road-strip{height:76px}.road-strip img{height:64px;max-width:190px}
-@keyframes kingWalkMeet{0%{left:-70px}38%,54%{left:calc(50% - 72px)}
-90%,100%{left:calc(100% + 10px)}}
-@keyframes queenWalkMeet{0%{left:calc(100% + 10px)}38%,54%{left:calc(50% + 2px)}
-90%,100%{left:calc(100% + 76px)}}
-.act-bubbles #royalKing,.act-hands #royalKing{left:calc(50% - 72px)}
-.act-bubbles #royalQueen,.act-hands #royalQueen{left:calc(50% + 2px)}}
+@media(max-width:640px){.royal{height:80px}
+#royalWalk{bottom:8px;height:94px}#royalHeart{bottom:78px;font-size:18px}
+.royal-prop svg{transform:scale(.78);transform-origin:50% 100%}
+.road-strip{height:76px}.road-strip img{height:64px;max-width:200px}
+@keyframes kingStory{0%{left:-70px;opacity:0}4%{opacity:1}
+34%,68%{left:calc(50% - 92px);opacity:1}
+78%{left:calc(50% - 74px)}96%,100%{left:calc(100% + 10px);opacity:1}}
+@keyframes queenStory{0%{left:calc(100% + 10px);opacity:0}4%{opacity:1}
+34%,68%{left:calc(50% + 22px);opacity:1}
+78%{left:calc(50% + 40px)}96%,100%{left:calc(100% + 86px);opacity:1}}}
 @media(prefers-reduced-motion:reduce){#sakura,#royalWalk,.road-strip{display:none}
 #themeSun,#themeMoon{animation:none}}
 """
@@ -880,7 +889,7 @@ if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)
 <a href="{root}music.html">Music</a>
 <a href="{root}about.html">About Me</a>
 <a href="{root}guestbook.html">Guestbook</a>
-<a href="{LINKTREE}" target="_blank" rel="noopener">All Links</a>
+<a href="{LINKTREE}" target="_blank" rel="noopener">More from ChanaUnleashed</a>
 <span class="theme-switch" role="group" aria-label="Theme">
 <button id="themeSun" type="button" aria-label="Light theme" title="Light theme">&#9728;&#65039;</button>
 <button id="themeMoon" type="button" aria-label="Dark theme" title="Dark theme">&#127769;</button></span>
@@ -898,13 +907,21 @@ if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)
 <button id="toTop" type="button" aria-label="Back to top">&uarr; Top</button>
 <script>(function(){{var b=document.getElementById("toTop");function t(){{b.style.display=(window.scrollY>600)?"block":"none"}}window.addEventListener("scroll",t,{{passive:true}});t();b.addEventListener("click",function(){{window.scrollTo({{top:0,behavior:"smooth"}})}})}})();</script>
 <canvas id="sakura" aria-hidden="true"></canvas>
-<div id="royalWalk" class="act-walk" aria-hidden="true">
-<div class="royal" id="royalKing"><img id="royalKingImg" src="{root}king-full-1.webp" alt="" loading="lazy"></div>
-<div class="royal" id="royalQueen"><img src="{root}queen-full.webp" alt="" loading="lazy"></div>
+<div id="royalWalk" class="story-royal" aria-hidden="true">
+<div class="royal-prop prop-royal"><svg width="168" height="118" viewBox="0 0 168 118" role="presentation"><rect x="18" y="34" width="26" height="84" rx="4" fill="#8a6a3b"/><rect x="124" y="34" width="26" height="84" rx="4" fill="#8a6a3b"/><path d="M12 36 L31 10 L50 36 Z" fill="#7a1f2b"/><path d="M118 36 L137 10 L156 36 Z" fill="#7a1f2b"/><rect x="44" y="48" width="80" height="70" fill="#c9a35f"/><path d="M40 50 Q84 12 128 50 Z" fill="#7a1f2b"/><circle cx="84" cy="26" r="6" fill="#f2c94c"/><path d="M68 118 V82 Q68 64 84 64 Q100 64 100 82 V118 Z" fill="#4a2c14"/><path d="M68 118 V82 Q68 64 84 64 Q100 64 100 82 V118" fill="none" stroke="#f2c94c" stroke-width="3"/><rect x="26" y="52" width="10" height="16" rx="5" fill="#ffe9a8"/><rect x="132" y="52" width="10" height="16" rx="5" fill="#ffe9a8"/></svg></div>
+<div class="royal-prop prop-beach"><svg width="168" height="118" viewBox="0 0 168 118" role="presentation"><path d="M84 8 Q150 22 162 58 Q140 44 124 56 Q106 42 84 54 Q62 42 44 56 Q28 44 6 58 Q18 22 84 8Z" fill="#ff7a59"/><path d="M84 8 Q112 16 124 56 Q106 42 84 54Z" fill="#ffd166"/><path d="M84 8 Q56 16 44 56 Q62 42 84 54Z" fill="#ffd166"/><rect x="81" y="50" width="6" height="62" rx="3" fill="#8a6a3b" transform="rotate(7 84 80)"/><ellipse cx="84" cy="112" rx="58" ry="7" fill="#e8cf9a"/><circle cx="118" cy="98" r="15" fill="#7a4a21"/><ellipse cx="118" cy="86" rx="12" ry="5" fill="#f3e2c2"/><path d="M122 84 L134 62" stroke="#e75480" stroke-width="4" stroke-linecap="round"/></svg></div>
+<div class="royal-prop prop-evening"><svg width="150" height="112" viewBox="0 0 150 112" role="presentation"><ellipse cx="75" cy="62" rx="62" ry="13" fill="#f5efe3"/><path d="M20 62 L34 112 H116 L130 62 Q75 76 20 62Z" fill="#7a1f2b"/><rect x="70" y="34" width="10" height="26" rx="2" fill="#fff6dd"/><path d="M75 14 Q84 26 75 36 Q66 26 75 14Z" fill="#ffb703"/><circle cx="75" cy="27" r="4" fill="#fff3b0"/><path d="M38 44 h16 l-3 14 h-10Z" fill="#cfe8ff" opacity=".85"/><path d="M96 44 h16 l-3 14 h-10Z" fill="#cfe8ff" opacity=".85"/><circle cx="46" cy="58" r="7" fill="#e75480"/><circle cx="104" cy="58" r="7" fill="#e75480"/></svg></div>
+<div class="royal-prop prop-picnic"><svg width="168" height="104" viewBox="0 0 168 104" role="presentation"><path d="M14 66 L84 48 L154 66 L138 100 H30Z" fill="#fff"/><path d="M14 66 L84 48 L154 66 L146 82 L84 66 L22 82Z" fill="#e63946" opacity=".75"/><path d="M48 58 L84 50 L120 58 L112 92 H56Z" fill="#e63946" opacity=".45"/><rect x="58" y="58" width="52" height="34" rx="6" fill="#b07a3f"/><path d="M58 68 H110 M58 78 H110 M70 58 V92 M84 58 V92 M98 58 V92" stroke="#7a4a21" stroke-width="3"/><path d="M64 58 Q84 34 104 58" fill="none" stroke="#7a4a21" stroke-width="6"/><circle cx="126" cy="76" r="10" fill="#ffb703"/><circle cx="42" cy="80" r="8" fill="#e63946"/></svg></div>
+<div class="royal" id="royalKing"><img id="royalKingImg" src="{root}king-royal.webp" alt="" loading="lazy"></div>
+<div class="royal" id="royalQueen"><img id="royalQueenImg" src="{root}queen-royal.webp" alt="" loading="lazy"></div>
 <div id="royalHeart">&#10084;</div>
-<span class="bubble b1"></span><span class="bubble b2"></span><span class="bubble b3"></span>
-<span class="bubble b4"></span><span class="bubble b5"></span>
 </div>
+<script>(function(){{var pairs=["royal","beach","evening","picnic"];
+var pick=pairs[Math.floor(Math.random()*pairs.length)];
+var box=document.getElementById("royalWalk");box.className="story-"+pick;
+var k=document.getElementById("royalKingImg"),q=document.getElementById("royalQueenImg");
+var root=k.getAttribute("src").replace(/king-royal[.]webp$/,"");
+k.src=root+"king-"+pick+".webp";q.src=root+"queen-"+pick+".webp";}})();</script>
 <script>
 (function(){{
 var sun=document.getElementById("themeSun"),moon=document.getElementById("themeMoon");
@@ -920,16 +937,15 @@ moon.addEventListener("click",function(){{setTheme("dark");}});
 }})();
 (function(){{
 var box=document.getElementById("royalWalk");
-var kingImg=document.getElementById("royalKingImg");
-var outfits=["king-full-1.webp","king-full-2.webp","king-full-3.webp","king-full-4.webp"];
-var root=kingImg.getAttribute("src").replace(/king-full-1[.]webp$/,"");
-var acts=["act-walk","act-bubbles","act-hands"];
-var i=Math.floor(Math.random()*acts.length);
-function set(){{box.className=acts[i%acts.length];
-kingImg.src=root+outfits[Math.floor(Math.random()*outfits.length)];}}
-set();
 var reduced=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-if(!reduced){{setInterval(function(){{var n;do{{n=Math.floor(Math.random()*acts.length);}}while(n===i%acts.length);i=n;set();}},24000);}}
+if(reduced){{box.style.display="none";}}
+/* Hover/tap enlarge without ever blocking clicks: figures are
+   pointer-events:none; proximity to bottom centre grows them. */
+function royalNear(x,y){{box.classList.toggle("royal-big",
+y>window.innerHeight-150&&Math.abs(x-window.innerWidth/2)<190);}}
+window.addEventListener("mousemove",function(e){{royalNear(e.clientX,e.clientY);}},{{passive:true}});
+window.addEventListener("touchstart",function(e){{var t=e.touches[0];
+if(t)royalNear(t.clientX,t.clientY);}},{{passive:true}});
 var footer=document.querySelector("footer");
 if(footer&&"IntersectionObserver" in window){{
 new IntersectionObserver(function(es){{es.forEach(function(e){{
@@ -938,31 +954,88 @@ box.classList.toggle("near-footer",e.isIntersecting);}});}},
 var strip=document.getElementById("roadStrip");
 if(strip){{
 var veh=document.getElementById("roadVehicle");
-veh.src=(Math.random()<0.5?"king-queen-bike.webp":"king-queen-car.webp");
+/* Car art faces LEFT, bike art faces RIGHT. Pick vehicle + direction,
+   flip the image when needed so it always travels front-first. */
+var isCar=Math.random()<0.5, ltr=Math.random()<0.5;
+veh.src=isCar?"king-queen-car.webp":"king-queen-bike.webp";
+if(isCar===ltr)veh.classList.add("flip");
+var driveClass=ltr?"drive-ltr":"drive-rtl";
 if(reduced){{strip.style.display="none";}}
 else if("IntersectionObserver" in window){{
 var io=new IntersectionObserver(function(es){{es.forEach(function(e){{
-if(e.isIntersecting){{strip.classList.add("drive");io.disconnect();}}}});}},
+if(e.isIntersecting){{strip.classList.add(driveClass);io.disconnect();}}}});}},
 {{threshold:0.4}});
 io.observe(strip);}}
-else{{strip.classList.add("drive");}}}}
+else{{strip.classList.add(driveClass);}}}}
 }})();
 (function(){{
 if(window.matchMedia("(prefers-reduced-motion: reduce)").matches)return;
 var cv=document.getElementById("sakura"),ctx=cv.getContext("2d");
-var W=0,H=0,petals=[],pile=[],wind=0,windTarget=0,raf=0,last=0;
-var N=window.innerWidth<640?12:20,PILE_MAX=110;
+var W=0,H=0,parts=[],pile=[],wind=0,windTarget=0,raf=0,last=0;
+var N=window.innerWidth<640?12:18,PILE_MAX=130;
+var mode="sakura";
 function size(){{W=cv.width=window.innerWidth;H=cv.height=window.innerHeight;}}
 size();window.addEventListener("resize",size);
 function newWind(){{windTarget=(Math.random()*2-1)*0.55;
 if(Math.random()<0.22)windTarget+=(Math.random()<0.5?-1:1)*0.8;
 setTimeout(newWind,6000+Math.random()*6000);}}
 newWind();
-function spawn(top){{return{{x:Math.random()*W,y:top?-20:Math.random()*H,
-r:5+Math.random()*6,vy:0.45+Math.random()*0.65,ph:Math.random()*6.28,
-rot:Math.random()*6.28,vr:(Math.random()-0.5)*0.03,
+/* Sakura most of the time, realistic USD notes sometimes, then sakura. */
+function cycleMode(){{mode=(mode==="sakura")?"dollars":"sakura";
+setTimeout(cycleMode,mode==="dollars"?16000:38000);}}
+setTimeout(cycleMode,34000);
+/* Detailed USD banknote sprite, drawn once: pale green paper, engraved
+   border, portrait oval, seals, 100 corners, serial detail. */
+var bill=(function(){{
+var c=document.createElement("canvas");c.width=248;c.height=110;
+var b=c.getContext("2d");
+var g=b.createLinearGradient(0,0,248,110);
+g.addColorStop(0,"#eef0dc");g.addColorStop(.5,"#dde3c4");g.addColorStop(1,"#c9d3ab");
+b.fillStyle=g;b.fillRect(2,2,244,106);
+b.strokeStyle="#3d5231";b.lineWidth=3;b.strokeRect(4,4,240,102);
+b.lineWidth=1;b.strokeRect(10,10,228,90);
+b.strokeStyle="rgba(61,82,49,.55)";
+for(var i=0;i<9;i++){{b.beginPath();b.arc(124,55,18+i*7,0,6.29);b.stroke();}}
+b.fillStyle="#2e4423";b.font="bold 21px Georgia,serif";b.textAlign="center";
+b.fillText("100",27,32);b.fillText("100",221,32);
+b.fillText("100",27,97);b.fillText("100",221,97);
+b.font="bold 10px Georgia,serif";
+b.fillText("THE UNITED STATES OF AMERICA",124,22);
+b.font="bold 11px Georgia,serif";b.fillText("ONE HUNDRED DOLLARS",124,100);
+b.font="8px Georgia,serif";b.fillText("FEDERAL RESERVE NOTE",124,33);
+/* portrait oval */
+b.save();b.beginPath();b.ellipse(124,58,27,34,0,0,6.29);b.clip();
+b.fillStyle="#e3e6cf";b.fillRect(97,24,54,68);
+b.fillStyle="#44543a";b.beginPath();b.ellipse(124,92,24,20,0,0,6.29);b.fill();
+b.fillStyle="#cdb894";b.beginPath();b.ellipse(124,52,13,17,0,0,6.29);b.fill();
+b.fillStyle="#e8e4da";b.beginPath();b.ellipse(111,50,6,16,.25,0,6.29);b.fill();
+b.beginPath();b.ellipse(137,50,6,16,-.25,0,6.29);b.fill();
+b.fillStyle="#3a3a32";b.fillRect(114,50,4,2);b.fillRect(130,50,4,2);
+b.strokeStyle="#8a6a4a";b.lineWidth=1.4;b.beginPath();
+b.moveTo(124,54);b.lineTo(122,61);b.moveTo(118,66);b.quadraticCurveTo(124,69,130,66);b.stroke();
+b.fillStyle="#f2efe2";b.beginPath();b.moveTo(116,74);b.lineTo(124,88);b.lineTo(132,74);b.closePath();b.fill();
+b.restore();
+b.strokeStyle="#3d5231";b.lineWidth=2;b.beginPath();b.ellipse(124,58,27,34,0,0,6.29);b.stroke();
+/* seals + serial */
+function seal(x,col){{b.fillStyle=col;b.beginPath();b.arc(x,58,15,0,6.29);b.fill();
+b.strokeStyle="#eef0dc";b.lineWidth=1.4;b.beginPath();b.arc(x,58,11,0,6.29);b.stroke();
+b.fillStyle="#eef0dc";b.font="bold 13px Georgia,serif";b.fillText("$",x,63);}}
+seal(58,"#2e6b34");seal(190,"#37402e");
+b.fillStyle="#2e6b34";b.font="bold 10px monospace";
+b.fillText("LB 48291037 A",58,88);b.fillText("LB 48291037 A",190,36);
+return c;}})();
+function spawn(top){{
+var kind,type=0;
+if(mode==="dollars"&&Math.random()<0.78)kind="bill";
+else if(Math.random()<0.45)kind="petal";
+else{{kind="flower";type=Math.floor(Math.random()*4);}}
+return{{kind:kind,type:type,x:Math.random()*W,y:top?-30:Math.random()*H,
+r:kind==="bill"?30+Math.random()*9:(kind==="flower"?8+Math.random()*6:5+Math.random()*6),
+vy:kind==="bill"?0.55+Math.random()*0.5:0.45+Math.random()*0.65,
+ph:Math.random()*6.28,rot:Math.random()*6.28,
+vr:(Math.random()-0.5)*(kind==="bill"?0.016:0.03),
 hue:335+Math.random()*14,li:76+Math.random()*10}};}}
-for(var k=0;k<N;k++)petals.push(spawn(false));
+for(var k=0;k<N;k++)parts.push(spawn(false));
 function drawPetal(x,y,r,rot,hue,li,alpha){{
 ctx.save();ctx.translate(x,y);ctx.rotate(rot);ctx.globalAlpha=alpha;
 ctx.fillStyle="hsl("+hue+",82%,"+li+"%)";
@@ -970,26 +1043,63 @@ ctx.beginPath();ctx.moveTo(0,-r);
 ctx.bezierCurveTo(r*0.9,-r*0.7,r*0.75,r*0.65,0,r);
 ctx.bezierCurveTo(-r*0.75,r*0.65,-r*0.9,-r*0.7,0,-r);
 ctx.fill();ctx.restore();}}
+/* Whole sakura flowers, 4 types: light pink, deep pink, white-pink,
+   double-layer fuller blossom. 5 notched petals + centre stamens. */
+var FLOWER=[["#f9c5d5","#ef8fb0"],["#f2789f","#d94f7e"],
+["#fff0f3","#f4b8c9"],["#f7a8bf","#e56b93"]];
+function drawFlower(x,y,r,rot,type,alpha){{
+var cols=FLOWER[type],layers=(type===3)?2:1;
+ctx.save();ctx.translate(x,y);ctx.rotate(rot);ctx.globalAlpha=alpha;
+for(var L=layers-1;L>=0;L--){{
+var pr=r*(L?0.72:1),off=L?0.63:0;
+for(var i=0;i<5;i++){{ctx.save();ctx.rotate(off+i*1.2566);
+ctx.fillStyle=cols[L?1:0];ctx.strokeStyle=cols[1];ctx.lineWidth=0.7;
+ctx.beginPath();ctx.moveTo(0,0);
+ctx.bezierCurveTo(pr*0.55,-pr*0.25,pr*0.5,-pr*0.85,pr*0.16,-pr);
+ctx.lineTo(0,-pr*0.82);ctx.lineTo(-pr*0.16,-pr);
+ctx.bezierCurveTo(-pr*0.5,-pr*0.85,-pr*0.55,-pr*0.25,0,0);
+ctx.fill();ctx.stroke();ctx.restore();}}}}
+ctx.strokeStyle="#d94f7e";ctx.lineWidth=0.8;
+for(var j=0;j<7;j++){{var a=j*0.9+0.4;
+ctx.beginPath();ctx.moveTo(0,0);
+ctx.lineTo(Math.cos(a)*r*0.34,Math.sin(a)*r*0.34);ctx.stroke();
+ctx.fillStyle="#f6c453";ctx.beginPath();
+ctx.arc(Math.cos(a)*r*0.38,Math.sin(a)*r*0.38,Math.max(1,r*0.09),0,6.29);ctx.fill();}}
+ctx.fillStyle="#e56b93";ctx.beginPath();ctx.arc(0,0,r*0.14,0,6.29);ctx.fill();
+ctx.restore();}}
+function drawBill(x,y,r,rot,flutter,alpha,flat){{
+ctx.save();ctx.translate(x,y);ctx.rotate(rot);
+ctx.scale(Math.max(0.25,Math.abs(flutter))*(flutter<0?-1:1),flat?0.55:1);
+ctx.globalAlpha=alpha;
+ctx.drawImage(bill,-r,-r*0.44,r*2,r*0.89);ctx.restore();}}
+function drawPart(q,alpha,flat){{
+if(q.kind==="bill")drawBill(q.x,q.y,q.r,q.rot,flat?1:Math.cos(q.ph*1.7),alpha,flat);
+else if(q.kind==="flower")drawFlower(q.x,q.y,q.r,q.rot,q.type,alpha);
+else drawPetal(q.x,q.y,q.r,q.rot,q.hue,q.li,alpha);}}
 function frame(t){{
 raf=requestAnimationFrame(frame);
 if(document.hidden)return;
 var dt=Math.min(50,t-(last||t));last=t;var s=dt/16.7;
 wind+=(windTarget-wind)*0.008*s;
 ctx.clearRect(0,0,W,H);
+/* Mixed money + flower pile at the bottom, behind content. */
 for(var j=pile.length-1;j>=0;j--){{var q=pile[j];
 if(q.fade){{q.alpha-=0.008*s;if(q.alpha<=0){{pile.splice(j,1);continue;}}}}
-drawPetal(q.x,q.y,q.r,q.rot,q.hue,q.li,q.alpha);}}
-for(var m=0;m<petals.length;m++){{var p=petals[m];
+drawPart(q,q.alpha,true);}}
+for(var m=0;m<parts.length;m++){{var p=parts[m];
 p.ph+=0.02*s;p.rot+=p.vr*s;
-p.x+=(wind+Math.sin(p.ph)*0.45)*s;p.y+=p.vy*s;
-if(p.x<-24)p.x=W+20;if(p.x>W+24)p.x=-20;
-var ground=H-7-Math.random()*Math.min(26,pile.length*0.32);
+p.x+=(wind+Math.sin(p.ph)*(p.kind==="bill"?0.85:0.45))*s;p.y+=p.vy*s;
+if(p.x<-46)p.x=W+40;if(p.x>W+46)p.x=-40;
+var ground=H-8-Math.random()*Math.min(30,pile.length*0.36);
 if(p.y>=ground){{
-pile.push({{x:Math.max(8,Math.min(W-8,p.x)),y:ground,r:p.r,rot:p.rot,
-hue:p.hue,li:p.li,alpha:0.92,fade:false}});
+pile.push({{kind:p.kind,type:p.type,
+x:Math.max(16,Math.min(W-16,p.x)),y:ground,
+r:p.kind==="bill"?p.r*0.92:p.r,
+rot:p.kind==="bill"?(Math.random()-0.5)*0.5:p.rot,
+hue:p.hue,li:p.li,ph:p.ph,alpha:0.94,fade:false}});
 if(pile.length>PILE_MAX)pile[0].fade=true;
-petals[m]=spawn(true);continue;}}
-drawPetal(p.x,p.y,p.r,p.rot,p.hue,p.li,0.92);}}
+parts[m]=spawn(true);continue;}}
+drawPart(p,0.94,false);}}
 }}
 raf=requestAnimationFrame(frame);
 document.addEventListener("visibilitychange",function(){{
@@ -1277,11 +1387,7 @@ def build():
                                  + f'<div class="notes picks-notes">{picks_html}</div>')
             elif disclosure_box:
                 picks_section = disclosure_box
-            yt_section = ""
-            if ep.get("youtube_id"):
-                yt_section = ('<section class="yt-section" aria-label="Watch on YouTube">'
-                              + yt_lazy_player(ep["youtube_id"], ep["title"], ep["cover"])
-                              + "</section>" + YT_LAZY_SCRIPT)
+            yt_section = ""  # filled below, after spotify_btn is known
             audio_section = ""
             if player:
                 audio_section = ('<section class="audio-bottom" aria-label="Listen to the episode">'
@@ -1299,8 +1405,19 @@ def build():
                 f'<span class="badge">{html.escape(x)}</span>'
                 for x in [ep["date_label"], ep["duration"]] if x) + "</div>"
             share_markup = share_row(page_url, f'{ep["title"]} \u2014 {title}',
-                                     "Share this episode")
+                                     "Share this episode", " share-compact")
             share_row_top = share_markup
+            # Flow: share (upper, stay here) -> watch player -> platform
+            # buttons under the player (go only if you want) -> search/more.
+            player_html = (yt_lazy_player(ep["youtube_id"], ep["title"], ep["cover"])
+                           if ep.get("youtube_id") else "")
+            yt_section = ('<section class="yt-section" aria-label="Episode video">'
+                          + player_html
+                          + watch_row(slug, ep["title"], ep.get("youtube_id", ""), spotify_btn)
+                          + '<div class="ep-links">' + google_btn(ep["title"])
+                          + f'<a class="btn btn-outline" href="{LINKTREE}" target="_blank" rel="noopener">More from ChanaUnleashed</a></div>'
+                          + "</section>"
+                          + (YT_LAZY_SCRIPT if ep.get("youtube_id") else ""))
             # Script goes after the bottom row so both rows exist in the DOM
             # when querySelectorAll wires up their buttons.
             share_row_bottom = ('<h2>Share this episode</h2>' + share_markup
@@ -1326,9 +1443,7 @@ def build():
 <h1>{html.escape(ep['title'])}</h1>
 <p class="subtitle">{html.escape(title)}{' &middot; ' + meta_bits if meta_bits else ''}</p>
 {ep_badges}
-{watch_row(slug, ep['title'], ep.get('youtube_id', ''), spotify_btn)}
 {share_row_top}
-{top_actions(ep['title'], f'<a class="btn btn-outline" href="{LINKTREE}" target="_blank" rel="noopener">All Links</a>')}
 </div></div>
 {yt_section}
 {takeaways_box(ep['raw_desc'])}
@@ -1338,7 +1453,6 @@ def build():
 <p style="margin-top:2rem"><a class="btn" href="{LINKTREE}" target="_blank" rel="noopener">Follow ChanaUnleashed everywhere</a></p>
 {pn}
 {more}
-{top_actions(ep['title'])}
 {share_row_bottom}
 """
             json_ld = {
@@ -1526,7 +1640,7 @@ or read <a href="about.html">more about ChanaUnleashed</a>.</p>
 <div class="grid">{''.join(show_cards)}</div>
 <h2>Latest episodes</h2>
 <div class="grid">{latest_cards}</div>
-<p style="margin-top:2rem"><a class="btn" href="{LINKTREE}" target="_blank" rel="noopener">All ChanaUnleashed links</a></p>
+<p style="margin-top:2rem"><a class="btn" href="{LINKTREE}" target="_blank" rel="noopener">More from ChanaUnleashed</a></p>
 {top_actions()}
 <h2>Share ChanaUnleashed</h2>
 {share_row(f"{SITE_URL}/", "ChanaUnleashed — Podcasts for outwork the algorithm!", "Share ChanaUnleashed")}
@@ -1654,7 +1768,7 @@ thing you can do is share it with someone who needs it.</p>
 you are here.</p>
 </div>
 {share_row(f"{SITE_URL}/about.html", "About ChanaUnleashed", "Share this page")}
-<p style="margin-top:1.75rem"><a class="btn" href="https://linktr.ee/chanaunleashed" target="_blank" rel="noopener">All Links</a></p>
+<p style="margin-top:1.75rem"><a class="btn" href="https://linktr.ee/chanaunleashed" target="_blank" rel="noopener">More from ChanaUnleashed</a></p>
 {SHARE_SCRIPT}
 """
     (OUT / "about.html").write_text(
