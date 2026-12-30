@@ -351,27 +351,37 @@ def split_picks(desc_html):
 
 # One script wires up every big share row on a page; include it once only,
 # after the last share row, else handlers would attach twice.
-SHARE_SCRIPT = """<script>(function(){function copyLink(b,u,msg){var old=b.textContent;function done(){b.textContent=msg||"Copied!";setTimeout(function(){b.textContent=old},msg?3500:2000)}if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(u).then(done,function(){window.prompt("Copy this link:",u)})}else{window.prompt("Copy this link:",u)}}document.querySelectorAll("[data-copy]").forEach(function(b){b.addEventListener("click",function(){copyLink(b,b.getAttribute("data-copy"),b.getAttribute("data-copy-msg"))})});document.querySelectorAll("[data-share-main]").forEach(function(b){b.addEventListener("click",function(){var u=b.getAttribute("data-share-url"),t=b.getAttribute("data-share-title");if(navigator.share){navigator.share({title:t,text:t,url:u}).catch(function(){})}else{copyLink(b,u)}})});})();</script>"""
+SHARE_SCRIPT = """<script>(function(){function copyLink(b,u,msg){var old=b.textContent;function done(){b.textContent=msg||"Copied!";setTimeout(function(){b.textContent=old},msg?3500:2000)}function fallback(){try{var ta=document.createElement("textarea");ta.value=u;ta.style.position="fixed";ta.style.opacity="0";document.body.appendChild(ta);ta.select();var ok=document.execCommand("copy");document.body.removeChild(ta);if(ok){done();return}}catch(e){}window.prompt("Copy this link:",u)}if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(u).then(done,fallback)}else{fallback()}}document.querySelectorAll("[data-copy]").forEach(function(b){b.addEventListener("click",function(){copyLink(b,b.getAttribute("data-copy"),b.getAttribute("data-copy-msg"));var open=b.getAttribute("data-copy-open");if(open){setTimeout(function(){window.open(open,"_blank","noopener")},900)}})});document.querySelectorAll("[data-share-main]").forEach(function(b){b.addEventListener("click",function(){var u=b.getAttribute("data-share-url"),t=b.getAttribute("data-share-title");if(navigator.share){navigator.share({title:t,text:t,url:u}).catch(function(){})}else{copyLink(b,u)}})});})();</script>"""
 
 
 def share_row(page_url, share_title, button_label, extra_class=""):
-    """Big share row: main share/copy + WhatsApp/Facebook/X/Threads/
-    TikTok/Instagram/Copy link. TikTok and Instagram have no web share
-    URL, so those buttons copy the link for pasting in the app."""
+    """Big share row for ALL Chanaka's platforms: main native share/copy
+    + WhatsApp/Facebook/Instagram/TikTok/Pinterest/X/Threads/Bluesky/
+    Reddit/Medium/Telegram/LinkedIn/Email/Copy link. Instagram, TikTok
+    and Medium have no reliable web share URL, so those buttons copy
+    title+link, show paste feedback, then open the platform."""
     text_q = quote(share_title, safe="")
     url_q = quote(page_url, safe="")
-    threads_q = quote(f"{share_title} {page_url}", safe="")
+    full_q = quote(f"{share_title} {page_url}", safe="")
     title_attr = html.escape(share_title, quote=True)
     url_attr = html.escape(page_url, quote=True)
+    copy_attr = html.escape(f"{share_title} {page_url}", quote=True)
     return f"""
 <div class="share-big{extra_class}" aria-label="{html.escape(button_label, quote=True)}">
 <button type="button" class="share-main" data-share-main data-share-title="{title_attr}" data-share-url="{url_attr}">&#128279; {html.escape(button_label)}</button>
 <a class="share-whatsapp" href="https://wa.me/?text={text_q}%20{url_q}" target="_blank" rel="noopener">WhatsApp</a>
 <a class="share-facebook" href="https://www.facebook.com/sharer/sharer.php?u={url_q}" target="_blank" rel="noopener">Facebook</a>
+<button type="button" class="share-copy share-instagram" data-copy="{copy_attr}" data-copy-msg="Link copied — paste in Instagram" data-copy-open="https://www.instagram.com/">Instagram</button>
+<button type="button" class="share-copy share-tiktok" data-copy="{copy_attr}" data-copy-msg="Link copied — paste in TikTok" data-copy-open="https://www.tiktok.com/">TikTok</button>
+<a class="share-pinterest" href="https://pinterest.com/pin/create/button/?url={url_q}&amp;description={text_q}" target="_blank" rel="noopener">Pinterest</a>
 <a class="share-x" href="https://twitter.com/intent/tweet?text={text_q}&amp;url={url_q}" target="_blank" rel="noopener">X</a>
-<a class="share-threads" href="https://www.threads.net/intent/post?text={threads_q}" target="_blank" rel="noopener">Threads</a>
-<button type="button" class="share-copy share-tiktok" data-copy="{url_attr}" data-copy-msg="Link copied — paste in TikTok">TikTok</button>
-<button type="button" class="share-copy share-instagram" data-copy="{url_attr}" data-copy-msg="Link copied — paste in Instagram">Instagram</button>
+<a class="share-threads" href="https://www.threads.net/intent/post?text={full_q}" target="_blank" rel="noopener">Threads</a>
+<a class="share-bluesky" href="https://bsky.app/intent/compose?text={full_q}" target="_blank" rel="noopener">Bluesky</a>
+<a class="share-reddit" href="https://www.reddit.com/submit?url={url_q}&amp;title={text_q}" target="_blank" rel="noopener">Reddit</a>
+<button type="button" class="share-copy share-medium" data-copy="{copy_attr}" data-copy-msg="Link copied — paste in Medium" data-copy-open="https://medium.com/">Medium</button>
+<a class="share-telegram" href="https://t.me/share/url?url={url_q}&amp;text={text_q}" target="_blank" rel="noopener">Telegram</a>
+<a class="share-linkedin" href="https://www.linkedin.com/sharing/share-offsite/?url={url_q}" target="_blank" rel="noopener">LinkedIn</a>
+<a class="share-email" href="mailto:?subject={text_q}&amp;body={text_q}%0A{url_q}">Email</a>
 <button type="button" class="share-copy share-copylink" data-copy="{url_attr}">Copy link</button>
 </div>"""
 
@@ -387,8 +397,12 @@ a:focus-visible{outline:3px solid var(--gold2);outline-offset:2px}
 input,textarea{cursor:text}}
 .king-greeting{color:var(--gold2);font-weight:800;letter-spacing:.04em;margin-bottom:.4rem}
 .king-vision{color:var(--gold2);font-style:italic;font-weight:700;margin-top:.9rem}
-.mood-picker{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;margin:0 0 1.4rem}
-.mood-picker .mood-label{font-weight:800;color:var(--muted)}
+.mood-picker{background:var(--card);border:1px solid var(--border);
+border-top:4px solid var(--gold);border-radius:16px;padding:1rem 1.15rem 1.1rem;
+margin:0 0 1.4rem}
+.mood-picker h2{margin:0 0 .15rem;font-size:1.25rem;color:var(--text)}
+.mood-picker .mood-choose{font-weight:800;color:var(--gold2);margin:0 0 .7rem}
+.mood-chips{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center}
 .mood-chip{background:var(--card);border:1px solid var(--border);border-radius:999px;
 padding:.32rem .85rem;color:var(--text);text-decoration:none;font-weight:700;font-size:.92rem}
 .mood-chip:hover{border-color:var(--gold);color:var(--gold2)}
@@ -462,16 +476,16 @@ text-align:center;padding:1rem .6rem;font-size:1.22rem;font-weight:900;border-ra
 border-radius:999px;padding:.45rem .95rem;text-decoration:none;font-weight:700;font-size:.92rem;cursor:pointer;font-family:inherit}
 .share a:hover,.share button:hover{border-color:var(--gold);color:var(--gold2)}
 .share-big{display:flex;flex-wrap:wrap;gap:.45rem;align-items:stretch;margin:.25rem 0 1rem}
-.share-big .share-main{background:var(--gold);color:#171106;border:2px solid var(--gold);
+.share-big .share-main{flex:1.6 1 170px;background:var(--gold);color:#171106;border:2px solid var(--gold);
 border-radius:12px;padding:.7rem 1.1rem;font-weight:900;font-size:1.02rem;cursor:pointer;
 font-family:inherit;box-shadow:0 6px 20px rgba(0,0,0,.35)}
 .share-big .share-main:hover{background:var(--gold2)}
-.share-big a,.share-big .share-copy{background:transparent;color:var(--gold2);
+.share-big a,.share-big .share-copy{flex:1 1 104px;background:transparent;color:var(--gold2);
 border:2px solid var(--gold);border-radius:12px;padding:.6rem .8rem;text-decoration:none;
-font-weight:800;font-size:.94rem;cursor:pointer;font-family:inherit;display:inline-flex;align-items:center;justify-content:center}
+font-weight:800;font-size:.94rem;cursor:pointer;font-family:inherit;display:inline-flex;align-items:center;justify-content:center;text-align:center}
 .share-big a:hover,.share-big .share-copy:hover{background:var(--card2);color:#ffe08a}
 @media(max-width:640px){.share-big .share-main{flex:1 1 100%;font-size:1.08rem;padding:.85rem}
-.share-big a,.share-big .share-copy{flex:1 1 21%;padding:.6rem .3rem;font-size:.9rem}}
+.share-big a,.share-big .share-copy{flex:1 1 21%;padding:.55rem .2rem;font-size:.84rem}}
 .notes a{color:var(--gold2);font-weight:700;text-decoration:underline;text-underline-offset:3px;overflow-wrap:anywhere}
 .notes a:hover{color:#ffe08a}
 .prevnext{display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin:2.5rem 0 0;max-width:900px}
@@ -537,6 +551,17 @@ border-color:#e3a8c8;color:#6d214f}
 .share-big a.share-x:hover,.share-big a.share-threads:hover,
 .share-big .share-tiktok:hover,.share-big .share-instagram:hover,
 .share-big .share-copylink:hover{filter:brightness(1.06);color:inherit}
+.share-big a.share-pinterest{background:#fde3e6;border-color:#e8a0ab;color:#7a1220}
+.share-big a.share-bluesky{background:#e0efff;border-color:#93c2f2;color:#0b4a8a}
+.share-big a.share-reddit{background:#ffe8db;border-color:#f0b48f;color:#7a2e08}
+.share-big .share-medium{background:#e6e6e6;border-color:#b0b0b0;color:#1a1a1a}
+.share-big a.share-telegram{background:#e1f3fb;border-color:#93cfe8;color:#0b4a63}
+.share-big a.share-linkedin{background:#e3edf7;border-color:#9db9d4;color:#0a3a5c}
+.share-big a.share-email{background:#efe7fb;border-color:#c4aee0;color:#45256e}
+.share-big a.share-pinterest:hover,.share-big a.share-bluesky:hover,
+.share-big a.share-reddit:hover,.share-big .share-medium:hover,
+.share-big a.share-telegram:hover,.share-big a.share-linkedin:hover,
+.share-big a.share-email:hover{filter:brightness(1.06);color:inherit}
 /* Per-show soft accent shades (light tint only, dark background kept) */
 .show-health{--accent:#7fd08a;--accent-soft:rgba(80,180,100,.15);--accent-text:#bdeec4}
 .show-bedtime{--accent:#b79ced;--accent-soft:rgba(140,110,220,.17);--accent-text:#ddd0ff}
@@ -719,7 +744,38 @@ border-radius:8px;padding:.45rem .6rem;font-family:inherit}
 @keyframes queenStory{0%{left:calc(100% + 10px);opacity:0}4%{opacity:1}
 34%,68%{left:calc(50% + 22px);opacity:1}
 78%{left:calc(50% + 40px)}96%,100%{left:calc(100% + 86px);opacity:1}}}
-@media(prefers-reduced-motion:reduce){#sakura,#royalWalk,.road-strip{display:none}
+/* King parachute (occasional, once per load, 50% chance): King sways
+   down from the top, Queen waits at the bottom, heart on landing.
+   Overlay only, never blocks clicks/player/buttons. */
+#paraKing{position:fixed;inset:0;z-index:15;pointer-events:none;opacity:0;
+visibility:hidden;transition:opacity .8s ease}
+#paraKing.para-go{opacity:1;visibility:visible}
+#royalWalk.para-hide{opacity:0}
+.para-king-wrap{position:absolute;top:0;left:60%;width:158px;text-align:center;
+transform:translateY(-240px)}
+#paraKing.para-go .para-king-wrap{animation:paraDrop 9s ease-in-out forwards}
+.para-sway{animation:paraSway 2.6s ease-in-out infinite alternate;
+transform-origin:50% 0}
+.para-sway svg{display:block;margin:0 auto}
+.para-sway img{height:98px;width:auto;display:block;margin:-14px auto 0;
+filter:drop-shadow(0 4px 8px rgba(0,0,0,.45))}
+.para-queen{position:absolute;bottom:12px;right:9%;height:96px;width:auto;
+filter:drop-shadow(0 4px 8px rgba(0,0,0,.45))}
+.para-heart{position:absolute;bottom:104px;right:calc(9% + 34px);font-size:26px;
+color:#e75480;opacity:0;text-shadow:0 2px 8px rgba(0,0,0,.35)}
+#paraKing.para-go .para-heart{animation:paraHeart 9s linear forwards}
+@keyframes paraDrop{0%{transform:translate(0,-240px)}
+88%,100%{transform:translate(-7vw,calc(100vh - 222px))}}
+@keyframes paraSway{from{transform:rotate(-6deg) translateX(-9px)}
+to{transform:rotate(6deg) translateX(9px)}}
+@keyframes paraHeart{0%,86%{opacity:0;transform:scale(.4) translateY(8px)}
+93%,100%{opacity:1;transform:scale(1.2) translateY(0)}}
+@media(max-width:640px){.para-king-wrap{left:52%;width:128px}
+.para-sway svg{width:128px;height:auto}.para-sway img{height:80px}
+.para-queen{right:5%;height:80px}.para-heart{right:calc(5% + 26px);bottom:88px}
+@keyframes paraDrop{0%{transform:translate(0,-210px)}
+88%,100%{transform:translate(-9vw,calc(100vh - 192px))}}}
+@media(prefers-reduced-motion:reduce){#sakura,#royalWalk,.road-strip,#paraKing{display:none}
 #themeSun,#themeMoon{animation:none}}
 """
 
@@ -916,12 +972,37 @@ if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)
 <div class="royal" id="royalQueen"><img id="royalQueenImg" src="{root}queen-royal.webp" alt="" loading="lazy"></div>
 <div id="royalHeart">&#10084;</div>
 </div>
+<div id="paraKing" aria-hidden="true">
+<div class="para-king-wrap"><div class="para-sway">
+<svg width="158" height="86" viewBox="0 0 158 86" role="presentation"><path d="M6 52 Q10 8 79 6 Q148 8 152 52 Q134 40 118 50 Q99 38 79 48 Q59 38 40 50 Q24 40 6 52Z" fill="#e63946"/><path d="M40 50 Q46 16 79 6 Q59 38 40 50Z" fill="#ffd166"/><path d="M118 50 Q112 16 79 6 Q99 38 118 50Z" fill="#ffd166"/><path d="M12 52 L62 84 M146 52 L96 84 M79 48 L79 84" stroke="#f5efe3" stroke-width="2.5" fill="none"/></svg>
+<img id="paraKingImg" src="{root}king-royal.webp" alt="" loading="lazy">
+</div></div>
+<img class="para-queen" id="paraQueenImg" src="{root}queen-royal.webp" alt="" loading="lazy">
+<div class="para-heart">&#10084;</div>
+</div>
 <script>(function(){{var pairs=["royal","beach","evening","picnic"];
 var pick=pairs[Math.floor(Math.random()*pairs.length)];
 var box=document.getElementById("royalWalk");box.className="story-"+pick;
 var k=document.getElementById("royalKingImg"),q=document.getElementById("royalQueenImg");
 var root=k.getAttribute("src").replace(/king-royal[.]webp$/,"");
-k.src=root+"king-"+pick+".webp";q.src=root+"queen-"+pick+".webp";}})();</script>
+k.src=root+"king-"+pick+".webp";q.src=root+"queen-"+pick+".webp";
+var pk=document.getElementById("paraKingImg"),pq=document.getElementById("paraQueenImg");
+pk.src=root+"king-"+pick+".webp";pq.src=root+"queen-"+pick+".webp";}})();</script>
+<script>(function(){{
+/* King parachute: occasional treat, once per load, 50% chance, after
+   7-10s. Queen waits at bottom, heart on landing, then both fade and
+   the normal bottom story returns. Never blocks clicks. */
+if(window.matchMedia("(prefers-reduced-motion: reduce)").matches)return;
+if(Math.random()<0.5)return;
+var para=document.getElementById("paraKing"),walk=document.getElementById("royalWalk");
+if(!para)return;
+setTimeout(function(){{
+para.classList.add("para-go");
+if(walk)walk.classList.add("para-hide");
+setTimeout(function(){{para.classList.remove("para-go");
+if(walk)walk.classList.remove("para-hide");}},11500);
+}},7000+Math.random()*3000);
+}})();</script>
 <script>
 (function(){{
 var sun=document.getElementById("themeSun"),moon=document.getElementById("themeMoon");
@@ -1615,14 +1696,17 @@ night — plus daily media and original lo-fi and ambient music. Start with any 
 or read <a href="about.html">more about ChanaUnleashed</a>.</p>
 <p class="king-vision">A living reference for how creativity works with technology — daily podcasts, music and art, built and updated automatically.</p>
 </section>
-<nav class="mood-picker" aria-label="Pick a show by mood">
-<span class="mood-label">I feel&hellip;</span>
+<section class="mood-picker" aria-label="Pick a show by mood">
+<h2>How you feel today?</h2>
+<p class="mood-choose">Choose &#128071;</p>
+<nav class="mood-chips" aria-label="Mood choices">
 <a class="mood-chip" href="shows/bedtime-stories/index.html">&#128564; tired</a>
 <a class="mood-chip" href="shows/buddhism-for-modern-life/index.html">&#129496; stressed</a>
 <a class="mood-chip" href="shows/one-minute-wonder/index.html">&#129300; curious</a>
 <a class="mood-chip" href="shows/someone-to-talk-to/index.html">&#128153; sad</a>
 <a class="mood-chip" href="shows/money-in-one-minute/index.html">&#128522; happy</a>
 </nav>
+</section>
 <div class="road-strip" id="roadStrip" aria-hidden="true"><img id="roadVehicle" src="king-queen-bike.webp" alt="" loading="lazy"></div>
 {wonder_html}
 {top_actions()}
