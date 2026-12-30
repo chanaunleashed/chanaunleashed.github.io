@@ -667,6 +667,55 @@ clearSleep()}},fadeMs/steps);
 }
 })();</script>"""
 
+# Visitor-side Batch 3 features, one small script on every page:
+# crown scroll progress along the top bar + tap sakura/dollar burst.
+# Both pointer-events:none / passive; burst never touches interactive
+# elements, so button/link taps are never blocked or delayed.
+BATCH3_SCRIPT = """<script>(function(){
+var reduced=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+/* Crown scroll progress */
+var fill=document.getElementById("scrollFill"),
+crown=document.getElementById("scrollCrown"),ticking=false;
+function paint(){
+ticking=false;
+var max=document.documentElement.scrollHeight-window.innerHeight;
+var pct=max>0?Math.min(100,Math.max(0,window.scrollY/max*100)):0;
+if(fill)fill.style.width=pct+"%";
+if(crown&&!reduced)crown.style.left=pct+"%";}
+function onScroll(){if(!ticking){ticking=true;requestAnimationFrame(paint);}}
+window.addEventListener("scroll",onScroll,{passive:true});
+window.addEventListener("resize",onScroll,{passive:true});
+paint();
+/* Tap burst: a few sakura petals + tiny dollar notes from the tap
+   point, fade fast. Empty areas only; capped particles; pooled by
+   removal. Reduced-motion: off. */
+if(reduced)return;
+var active=0;
+document.addEventListener("pointerdown",function(e){
+if(e.button&&e.button!==0)return;
+if(active>36)return;
+var t=e.target;
+if(t&&t.closest&&t.closest("a,button,input,textarea,select,label,audio,video,iframe,.yt-lazy"))return;
+var n=window.innerWidth<640?6:9;
+for(var i=0;i<n;i++){
+var el=document.createElement("span");
+el.className="burst-p";
+el.textContent=(i%3===2)?"💵":"🌸";
+el.style.left=e.clientX+"px";el.style.top=e.clientY+"px";
+el.style.fontSize=(13+Math.random()*10)+"px";
+document.body.appendChild(el);active++;
+var ang=Math.random()*6.283,dist=34+Math.random()*58;
+var dx=Math.cos(ang)*dist,dy=Math.sin(ang)*dist-26;
+var rot=(Math.random()*2-1)*160;
+var anim=el.animate([
+{transform:"translate(-50%,-50%) scale(.6) rotate(0deg)",opacity:1},
+{transform:"translate(calc(-50% + "+dx+"px),calc(-50% + "+dy+"px)) scale(1.05) rotate("+rot+"deg)",opacity:0}
+],{duration:650+Math.random()*350,easing:"cubic-bezier(.17,.67,.35,1)"});
+(function(node,a){a.onfinish=function(){node.remove();active--;};})(el,anim);
+}
+},{passive:true});
+})();</script>"""
+
 CSS = """
 :root{--bg:#0d0b08;--card:#1a160f;--card2:#221c12;--text:#f5efe3;--muted:#c9b995;
 --gold:#d4a72c;--gold2:#f2c94c;--border:#3a2f1a}
@@ -1170,7 +1219,65 @@ html[data-theme="light"] .radio-open{color:#8a6208}
 @media(prefers-reduced-motion:reduce){.btn,.share-big a,.share-big button,
 .mood-chip,nav.main-nav a,.social a,.fav-btn,.sleep-btn,.radio-btn{transition:none}}
 
+/* ===== BATCH 3 ===== */
+/* Night sky (dark: stars + moon glow) / soft sun rays (light).
+   Behind sakura canvas (z1) and content (z2); never blocks taps. */
+#sky{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden}
+#sky::before{content:"";position:absolute;inset:0;opacity:.55;
+background-image:
+radial-gradient(1.6px 1.6px at 24px 38px,rgba(255,244,200,.95) 50%,transparent 52%),
+radial-gradient(1.2px 1.2px at 130px 90px,rgba(255,255,255,.8) 50%,transparent 52%),
+radial-gradient(1.8px 1.8px at 210px 160px,rgba(255,230,170,.9) 50%,transparent 52%),
+radial-gradient(1.1px 1.1px at 70px 200px,rgba(255,255,255,.7) 50%,transparent 52%),
+radial-gradient(1.4px 1.4px at 170px 30px,rgba(220,232,255,.85) 50%,transparent 52%);
+background-size:260px 260px,340px 340px,300px 300px,220px 220px,380px 380px}
+#sky::after{content:"";position:absolute;top:56px;right:6%;width:54px;height:54px;
+border-radius:50%;opacity:.85;
+background:radial-gradient(circle at 38% 38%,#fffbe8,#f2e3ae 55%,#d9c27a);
+box-shadow:0 0 42px 18px rgba(242,227,174,.26),inset -12px -6px 0 rgba(180,150,80,.35)}
+html[data-theme="light"] #sky::before{opacity:.6;
+background-image:repeating-conic-gradient(from -20deg at 94% -12%,
+rgba(255,190,60,.17) 0deg 6deg,transparent 6deg 15deg);
+background-size:auto;
+-webkit-mask-image:radial-gradient(75% 62% at 94% 0,#000 25%,transparent 78%);
+mask-image:radial-gradient(75% 62% at 94% 0,#000 25%,transparent 78%)}
+html[data-theme="light"] #sky::after{top:44px;right:5%;width:62px;height:62px;opacity:.9;
+background:radial-gradient(circle at 42% 42%,#fff8d6,#ffd94d 58%,#f5a623);
+box-shadow:0 0 52px 24px rgba(255,205,70,.38)}
+@media(max-width:640px){#sky::after{width:38px;height:38px;top:118px;right:5%}
+html[data-theme="light"] #sky::after{width:44px;height:44px;top:108px}}
+/* Crown scroll progress: gold bar + small crown riding it */
+#scrollProgress{position:fixed;top:0;left:0;right:0;height:5px;z-index:40;
+pointer-events:none;background:rgba(212,167,44,.16)}
+#scrollFill{height:100%;width:0;border-radius:0 4px 4px 0;
+background:linear-gradient(90deg,var(--gold),var(--gold2))}
+#scrollCrown{position:absolute;top:4px;left:0;font-size:19px;line-height:1;
+transform:translateX(-50%);filter:drop-shadow(0 2px 4px rgba(0,0,0,.55))}
+/* Tap burst particles */
+.burst-p{position:fixed;z-index:35;pointer-events:none;line-height:1;
+will-change:transform,opacity}
+/* Breathing circle inside the mood box (related items together) */
+.breathe{display:flex;gap:1rem;align-items:center;margin-top:.9rem;
+background:var(--card2);border:1px solid var(--border);border-radius:14px;padding:.85rem}
+.breathe-circle{width:74px;height:74px;flex:0 0 auto;border-radius:50%;
+display:flex;align-items:center;justify-content:center;
+background:radial-gradient(circle at 35% 35%,#fde7ef,#f4a9c4 60%,#e56b93);
+box-shadow:0 0 0 6px rgba(244,169,196,.18),0 6px 18px rgba(0,0,0,.3);
+transition:transform 4s ease-in-out;will-change:transform}
+.breathe-circle span{font-weight:900;color:#6e1738;font-size:1.15rem}
+.breathe-side{flex:1;min-width:0}
+.breathe-title{font-weight:900}
+.breathe-text{color:var(--muted);margin:.15rem 0 .55rem}
+.breathe .breathe-btn{width:auto;min-width:180px;background:#d9f2df;
+border-color:#7fc98f;color:#174d24}
+@media(max-width:640px){.breathe{gap:.8rem;padding:.75rem}
+.breathe-circle{width:62px;height:62px}
+.breathe .breathe-btn{width:100%;min-width:0}}
+@media(prefers-reduced-motion:reduce){#scrollCrown{display:none}
+.breathe-circle{transition:none}}
+
 """
+
 
 ALLOWED_TAGS = {"p", "br", "a", "strong", "b", "em", "i", "ul", "ol", "li", "blockquote"}
 URL_RE = re.compile(r"(https?://[^\s<\"')]+)")
@@ -1329,6 +1436,8 @@ if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)
 <style>{CSS}</style>
 </head>
 <body>
+<div id="sky" aria-hidden="true"></div>
+<div id="scrollProgress" aria-hidden="true"><div id="scrollFill"></div><span id="scrollCrown">&#128081;</span></div>
 <header><div class="bar">
 <a class="brand" href="{root}index.html">ChanaUnleashed</a>
 <nav class="main-nav" aria-label="Main">
@@ -1583,6 +1692,7 @@ else{{last=0;raf=requestAnimationFrame(frame);}}}});
 }})();
 </script>
 {BATCH2_SCRIPT}
+{BATCH3_SCRIPT}
 <script data-goatcounter="https://chanaunleashed.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 </body>
 </html>
@@ -2175,7 +2285,48 @@ btn.textContent=newest?"Sort: Newest first":"Sort: Oldest first";
         '<button type="button" class="radio-btn" id="moodNext">&#9197; Next episode</button>'
         '<button type="button" class="radio-btn" id="moodStop">&#9209; Stop</button>'
         '<a class="radio-btn radio-open" id="moodOpen" href="#">Open episode</a>'
+        '</div></div>'
+        '<div class="breathe" id="breatheBox">'
+        '<div class="breathe-circle" id="breatheCircle" aria-hidden="true">'
+        '<span id="breatheCount"></span></div>'
+        '<div class="breathe-side">'
+        '<p class="breathe-title">&#127788; One calm minute</p>'
+        '<p class="breathe-text" id="breatheText" aria-live="polite">'
+        'Breathe with the circle: in 4, hold 4, out 6.</p>'
+        '<button type="button" class="radio-btn breathe-btn" id="breatheBtn" '
+        'aria-pressed="false">&#9654; Start breathing</button>'
         '</div></div></section>'
+        '<script>(function(){'
+        'var btn=document.getElementById("breatheBtn"),'
+        'circle=document.getElementById("breatheCircle"),'
+        'text=document.getElementById("breatheText"),'
+        'count=document.getElementById("breatheCount");'
+        'if(!btn)return;'
+        'var reduced=window.matchMedia("(prefers-reduced-motion: reduce)").matches;'
+        'var phases=[{t:"Breathe in",d:4000,s:1.45},{t:"Hold",d:4000,s:1.45},'
+        '{t:"Breathe out",d:6000,s:1}];'
+        'var running=false,timer=null,tick=null,idx=0;'
+        'function phase(){var ph=phases[idx%phases.length];idx++;'
+        'text.textContent=ph.t+" · "+(ph.d/1000)+" seconds";'
+        'if(!reduced){circle.style.transitionDuration=ph.d+"ms";'
+        'circle.style.transform="scale("+ph.s+")";}'
+        'var left=ph.d;count.textContent=Math.ceil(left/1000);'
+        'clearInterval(tick);tick=setInterval(function(){left-=250;'
+        'count.textContent=left>0?Math.ceil(left/1000):"";},250);'
+        'timer=setTimeout(phase,ph.d);}'
+        'function stop(){running=false;clearTimeout(timer);clearInterval(tick);'
+        'idx=0;count.textContent="";'
+        'circle.style.transitionDuration="400ms";circle.style.transform="scale(1)";'
+        'text.textContent="Breathe with the circle: in 4, hold 4, out 6.";'
+        'btn.innerHTML="&#9654; Start breathing";'
+        'btn.setAttribute("aria-pressed","false");}'
+        'btn.addEventListener("click",function(){'
+        'if(running){stop();return;}'
+        'running=true;btn.innerHTML="&#9209; Stop breathing";'
+        'btn.setAttribute("aria-pressed","true");phase();});'
+        'document.addEventListener("visibilitychange",function(){'
+        'if(document.hidden&&running)stop();});'
+        '})();</script>'
         '<script>(function(){'
         'var queues=' + json.dumps(mood_queues, ensure_ascii=False).replace("</", "<\\/") + ';'
         'var box=document.getElementById("moodRadio"),audio=document.getElementById("moodAudio"),'
@@ -2188,7 +2339,7 @@ btn.textContent=newest?"Sort: Newest first":"Sort: Oldest first";
         'function play(i){if(!queue.length)return;idx=((i%queue.length)+queue.length)%queue.length;'
         'var ep=queue[idx];audio.src=ep.audio;cover.src=ep.cover||"";'
         'cover.alt=ep.title+" cover art";title.textContent=ep.title;'
-        'show.textContent=ep.show+" \u00B7 "+(idx+1)+" / "+queue.length;'
+        'show.textContent=ep.show+" · "+(idx+1)+" / "+queue.length;'
         'open.href=ep.href;box.hidden=false;'
         'var pr=audio.play();if(pr&&pr.catch)pr.catch(function(){});paintToggle()}'
         'function paintToggle(){toggle.innerHTML=audio.paused?'
