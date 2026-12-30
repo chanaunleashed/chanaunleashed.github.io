@@ -486,7 +486,48 @@ def split_picks(desc_html):
 SHARE_SCRIPT = """<script>(function(){function copyLink(b,u,msg){var old=b.textContent;function done(){b.textContent=msg||"Copied!";setTimeout(function(){b.textContent=old},msg?3500:2000)}function fallback(){try{var ta=document.createElement("textarea");ta.value=u;ta.style.position="fixed";ta.style.opacity="0";document.body.appendChild(ta);ta.select();var ok=document.execCommand("copy");document.body.removeChild(ta);if(ok){done();return}}catch(e){}window.prompt("Copy this link:",u)}if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(u).then(done,fallback)}else{fallback()}}document.querySelectorAll("[data-copy]").forEach(function(b){b.addEventListener("click",function(){copyLink(b,b.getAttribute("data-copy"),b.getAttribute("data-copy-msg"));var open=b.getAttribute("data-copy-open");if(open){setTimeout(function(){window.open(open,"_blank","noopener")},900)}})});document.querySelectorAll("[data-share-main]").forEach(function(b){b.addEventListener("click",function(){var u=b.getAttribute("data-share-url"),t=b.getAttribute("data-share-title");if(navigator.share){navigator.share({title:t,text:t,url:u}).catch(function(){})}else{copyLink(b,u)}})});})();</script>"""
 
 
-def share_row(page_url, share_title, button_label, extra_class=""):
+SHOW_SHORT = {
+    "fat-loss-healthy-food-and-fasting": ("Health", "&#129367;"),
+    "bedtime-stories": ("Bedtime", "&#127769;"),
+    "night-mysteries": ("Night Mysteries", "&#128269;"),
+    "mindunleashed": ("MindUnleashed", "&#129504;"),
+    "one-minute-wonder": ("One Minute Wonder", "&#10024;"),
+    "money-in-one-minute": ("Money", "&#128176;"),
+    "buddhism-for-modern-life": ("Buddhism", "&#129710;"),
+    "someone-to-talk-to": ("Someone to Talk To", "&#128172;"),
+    "spot-the-danger": ("Spot the Danger", "&#128737;&#65039;"),
+}
+
+
+def passport_html(feeds, root="", full=False):
+    """Listening passport: one stamp per show, earned on the visitor's
+    device when that show's audio plays (episode page or mood radio).
+    Stamps link to each show; earned/locked painted by BATCH4_SCRIPT."""
+    stamps = "".join(
+        f'<a class="stamp" data-stamp="{html.escape(s["slug"], quote=True)}" '
+        f'href="{root}shows/{s["slug"]}/index.html">'
+        f'<span class="stamp-crown" aria-hidden="true">&#128081;</span>'
+        f'<span class="stamp-icon" aria-hidden="true">'
+        f'{SHOW_SHORT.get(s["slug"], (s["title"], "&#127911;"))[1]}</span>'
+        f'<span class="stamp-name">'
+        f'{html.escape(SHOW_SHORT.get(s["slug"], (s["title"],))[0])}</span>'
+        f'<span class="stamp-status">Locked</span></a>'
+        for s in feeds)
+    heading = ("<h2>&#128081; Listening Passport</h2>" if full else
+               "<h2>&#128081; Listening Passport</h2>")
+    more = ("" if full else
+            f'<p style="margin-top:.7rem"><a class="btn" href="{root}passport.html">'
+            "Open my passport</a></p>")
+    return (
+        '<section class="passport" aria-label="Listening passport">'
+        + heading
+        + '<p class="card-meta">Play any episode and earn that show\'s crown '
+          'stamp. Stamps live on your own device. '
+          '<strong data-passport-count></strong></p>'
+        + f'<div class="stamps">{stamps}</div>' + more + "</section>")
+
+
+def share_row(page_url, share_title, button_label, extra_class="", quote_card=None):
     """Big share row for ALL Chanaka's platforms: main native share/copy
     + WhatsApp/Facebook/Instagram/TikTok/Pinterest/X/Threads/Bluesky/
     Reddit/Medium/Telegram/LinkedIn/Email/Copy link. Instagram, TikTok
@@ -498,6 +539,14 @@ def share_row(page_url, share_title, button_label, extra_class=""):
     title_attr = html.escape(share_title, quote=True)
     url_attr = html.escape(page_url, quote=True)
     copy_attr = html.escape(f"{share_title} {page_url}", quote=True)
+    quote_btn = ""
+    if quote_card:
+        quote_btn = (
+            '<button type="button" class="quote-btn" data-quote '
+            f'data-quote-text="{html.escape(quote_card.get("text", ""), quote=True)}" '
+            f'data-quote-title="{html.escape(quote_card.get("title", ""), quote=True)}" '
+            f'data-quote-show="{html.escape(quote_card.get("show", ""), quote=True)}">'
+            "&#128081; Quote card</button>")
     return f"""
 <div class="share-big{extra_class}" aria-label="{html.escape(button_label, quote=True)}">
 <button type="button" class="share-main" data-share-main data-share-title="{title_attr}" data-share-url="{url_attr}">&#128279; {html.escape(button_label)}</button>
@@ -514,6 +563,7 @@ def share_row(page_url, share_title, button_label, extra_class=""):
 <a class="share-telegram" href="https://t.me/share/url?url={url_q}&amp;text={text_q}" target="_blank" rel="noopener">Telegram</a>
 <a class="share-linkedin" href="https://www.linkedin.com/sharing/share-offsite/?url={url_q}" target="_blank" rel="noopener">LinkedIn</a>
 <a class="share-email" href="mailto:?subject={text_q}&amp;body={text_q}%0A{url_q}">Email</a>
+{quote_btn}
 <button type="button" class="share-copy share-copylink" data-copy="{url_attr}">Copy link</button>
 </div>"""
 
@@ -715,6 +765,188 @@ var anim=el.animate([
 }
 },{passive:true});
 })();</script>"""
+
+# Visitor-side Batch 4 features, one small script on every page:
+# daily streak crown, listening passport stamps (earned when a show's
+# audio plays: episode page or mood radio), quote card maker (canvas
+# image, native share or save), Daily Wonder quiz. localStorage only,
+# tap-only, nothing autoplays, nothing leaves the visitor's device.
+BATCH4_SCRIPT = """<script>(function(){
+function load(k,d){try{var v=JSON.parse(localStorage.getItem(k));return v==null?d:v}catch(e){return d}}
+function save(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+function dayStr(d){return d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate()}
+function yesterdayStr(){var d=new Date();d.setDate(d.getDate()-1);return dayStr(d)}
+/* ---- Daily streak crown: gentle, no guilt. Crown grows at
+   1 / 3 / 7 / 14 / 30 consecutive visit days. ---- */
+var STREAK="cu-streak",today=dayStr(new Date());
+var st=load(STREAK,{last:"",count:0,best:0});
+if(st.last!==today){
+st.count=(st.last===yesterdayStr())?(st.count||0)+1:1;
+st.last=today;st.best=Math.max(st.best||0,st.count);save(STREAK,st);}
+var tier=st.count>=30?30:st.count>=14?14:st.count>=7?7:st.count>=3?3:1;
+document.querySelectorAll("[data-streak]").forEach(function(el){
+el.setAttribute("data-tier",tier);
+var label=st.count===1?"Day 1 crown \\u00B7 welcome, friend":
+"Day "+st.count+" crown \\u00B7 glad you are here";
+if(st.best>st.count)label+=" \\u00B7 best "+st.best+" days";
+el.innerHTML='<span class="crown" aria-hidden="true">\\uD83D\\uDC51</span> '+
+'<span>'+label+'</span>';});
+/* ---- Listening passport stamps ---- */
+var PASS="cu-passport";
+function paintPassport(){
+var p=load(PASS,{}),earned=0,total=0;
+document.querySelectorAll("[data-stamp]").forEach(function(el){
+total++;var on=!!p[el.getAttribute("data-stamp")];
+if(on)earned++;el.classList.toggle("earned",on);
+var s=el.querySelector(".stamp-status");
+if(s)s.textContent=on?"Stamp earned":"Play to earn";});
+document.querySelectorAll("[data-passport-count]").forEach(function(el){
+el.textContent=total?(earned+" / "+total+" stamps earned"+
+(earned===total&&total?" \\u00B7 full passport, royal listener!":"")):"";});}
+function toast(msg){
+var t=document.createElement("div");t.className="stamp-toast";
+t.textContent=msg;document.body.appendChild(t);
+setTimeout(function(){t.remove()},3600);}
+function stamp(slug){
+if(!slug)return;var p=load(PASS,{}),isNew=!p[slug];
+p[slug]={ts:Date.now(),count:((p[slug]||{}).count||0)+1};
+save(PASS,p);paintPassport();
+if(isNew)toast("\\uD83D\\uDC51 New passport stamp earned!");}
+document.addEventListener("play",function(e){
+var a=e.target;
+if(a&&a.tagName==="AUDIO")stamp(a.getAttribute("data-show-slug"));
+},true);
+paintPassport();
+/* ---- Quote card maker: canvas King-gold card, share or save ---- */
+function wrapText(ctx,text,x,y,maxW,lh,maxLines){
+var words=String(text||"").split(/\\s+/),lines=[],line="";
+words.forEach(function(w){
+var test=line?line+" "+w:w;
+if(ctx.measureText(test).width>maxW&&line){lines.push(line);line=w}
+else line=test;});
+if(line)lines.push(line);
+if(lines.length>maxLines){lines=lines.slice(0,maxLines);
+lines[maxLines-1]=lines[maxLines-1].replace(/\\s+\\S*$/,"")+"\\u2026";}
+lines.forEach(function(l,i){ctx.fillText(l,x,y+i*lh)});
+return y+lines.length*lh;}
+function drawCrown(ctx,cx,cy,w){
+var h=w*0.62,x=cx-w/2,y=cy-h/2;
+ctx.beginPath();
+ctx.moveTo(x,y+h);ctx.lineTo(x,y+h*0.28);ctx.lineTo(x+w*0.25,y+h*0.62);
+ctx.lineTo(cx,y);ctx.lineTo(x+w*0.75,y+h*0.62);ctx.lineTo(x+w,y+h*0.28);
+ctx.lineTo(x+w,y+h);ctx.closePath();
+var g=ctx.createLinearGradient(0,y,0,y+h);
+g.addColorStop(0,"#ffe98a");g.addColorStop(0.55,"#f2c94c");
+g.addColorStop(1,"#b8860b");ctx.fillStyle=g;ctx.fill();
+ctx.lineWidth=5;ctx.strokeStyle="#8a6208";ctx.stroke();
+[[x,y+h*0.2],[cx,y-8],[x+w,y+h*0.2]].forEach(function(p){
+ctx.beginPath();ctx.arc(p[0],p[1],13,0,6.283);
+ctx.fillStyle="#f2c94c";ctx.fill();ctx.stroke();});
+ctx.fillStyle="#8a6208";ctx.fillRect(x,y+h-16,w,16);}
+function makeCard(btn){
+var quote=btn.getAttribute("data-quote-text")||"",
+title=btn.getAttribute("data-quote-title")||"",
+show=btn.getAttribute("data-quote-show")||"";
+var cv=document.createElement("canvas");cv.width=1080;cv.height=1080;
+var ctx=cv.getContext("2d");
+var bg=ctx.createLinearGradient(0,0,0,1080);
+bg.addColorStop(0,"#241a08");bg.addColorStop(0.6,"#171106");
+bg.addColorStop(1,"#0d0b08");ctx.fillStyle=bg;ctx.fillRect(0,0,1080,1080);
+ctx.strokeStyle="#d4a72c";ctx.lineWidth=10;ctx.strokeRect(36,36,1008,1008);
+ctx.strokeStyle="rgba(242,201,76,.45)";ctx.lineWidth=3;
+ctx.strokeRect(62,62,956,956);
+drawCrown(ctx,540,205,230);
+ctx.textAlign="center";ctx.fillStyle="#f5efe3";
+ctx.font="700 56px Georgia, 'Times New Roman', serif";
+var endY=wrapText(ctx,"\\u201C"+quote+"\\u201D",540,400,880,74,6);
+ctx.fillStyle="#f2c94c";ctx.font="800 38px system-ui, sans-serif";
+wrapText(ctx,title,540,Math.max(endY+56,760),880,48,2);
+ctx.fillStyle="#c9b995";ctx.font="600 32px system-ui, sans-serif";
+if(show)ctx.fillText(show,540,905);
+ctx.fillStyle="#f2c94c";ctx.font="900 40px system-ui, sans-serif";
+ctx.fillText("ChanaUnleashed",540,968);
+ctx.fillStyle="#c9b995";ctx.font="600 30px system-ui, sans-serif";
+ctx.fillText("chanaunleashed.com",540,1012);
+var old=btn.textContent;
+function done(msg){btn.textContent=msg;
+setTimeout(function(){btn.textContent=old},2600);}
+function saveCard(blob){
+var a=document.createElement("a");
+a.href=URL.createObjectURL(blob);a.download="chanaunleashed-quote.png";
+document.body.appendChild(a);a.click();a.remove();
+setTimeout(function(){URL.revokeObjectURL(a.href)},4000);
+done("\\u2713 Card saved");}
+if(cv.toBlob){cv.toBlob(function(blob){
+if(!blob){done("Card failed, try again");return}
+try{
+var file=new File([blob],"chanaunleashed-quote.png",{type:"image/png"});
+if(navigator.canShare&&navigator.canShare({files:[file]})){
+navigator.share({files:[file],title:title||"ChanaUnleashed",
+text:quote}).then(function(){done("\\u2713 Card shared")},
+function(){saveCard(blob)});return;}
+}catch(e){}
+saveCard(blob);
+},"image/png");}
+else done("Card not supported here");}
+document.addEventListener("click",function(e){
+var b=e.target.closest?e.target.closest("[data-quote]"):null;
+if(b)makeCard(b);});
+/* ---- Daily Wonder quiz: one question a day, inside the Daily
+   Wonder box. Clue from the episode's own description; choices are
+   wonder titles. Gentle streak: only grows, never shames. ---- */
+var dataEl=document.getElementById("wonderData");
+var clueEl=document.getElementById("quizClue"),
+choicesEl=document.getElementById("quizChoices"),
+feedEl=document.getElementById("quizFeedback");
+if(dataEl&&clueEl&&choicesEl&&feedEl){
+try{
+var wonders=JSON.parse(dataEl.textContent);
+if(wonders.length>=3){
+var now=new Date();
+var day=Math.floor(Date.UTC(now.getFullYear(),now.getMonth(),
+now.getDate())/86400000);
+var idx=((day%wonders.length)+wonders.length)%wonders.length;
+var answer=wonders[idx];
+var picks=[answer,wonders[(idx+7)%wonders.length],
+wonders[(idx+13)%wonders.length]];
+var seen={},uniq=[];
+picks.forEach(function(w){if(!seen[w.title]){seen[w.title]=1;uniq.push(w)}});
+var rot=((day%uniq.length)+uniq.length)%uniq.length;
+var choices=uniq.slice(rot).concat(uniq.slice(0,rot));
+clueEl.textContent="Clue: "+(answer.clue||"One minute, one wonder.");
+var QUIZ="cu-quiz",qz=load(QUIZ,{date:"",correct:false,streak:0,best:0,lastCorrect:""});
+function quizDone(correct){
+choicesEl.querySelectorAll("button").forEach(function(b){
+b.disabled=true;
+if(b.getAttribute("data-title")===answer.title)b.classList.add("correct");
+else if(b.getAttribute("data-picked")==="1")b.classList.add("wrong");});
+var streakTxt=qz.streak>1?" Quiz crown streak: "+qz.streak+" days.":"";
+feedEl.innerHTML=(correct?"\\uD83D\\uDC51 Correct, friend!":
+"Good try, friend. The wonder is: <strong></strong>")+
+streakTxt+' <a href="">Listen to today\\u2019s wonder</a>';
+var strong=feedEl.querySelector("strong");
+if(strong)strong.textContent=answer.title;
+var link=feedEl.querySelector("a");if(link)link.href=answer.href;}
+choices.forEach(function(w){
+var b=document.createElement("button");b.type="button";
+b.className="quiz-btn";b.textContent=w.title;
+b.setAttribute("data-title",w.title);
+b.addEventListener("click",function(){
+if(qz.date===today)return;
+b.setAttribute("data-picked","1");
+var correct=w.title===answer.title;
+qz.date=today;qz.correct=correct;
+if(correct){
+qz.streak=(qz.lastCorrect===yesterdayStr())?(qz.streak||0)+1:1;
+qz.lastCorrect=today;qz.best=Math.max(qz.best||0,qz.streak);}
+save(QUIZ,qz);quizDone(correct);});
+choicesEl.appendChild(b);});
+if(qz.date===today)quizDone(!!qz.correct);
+}
+}catch(e){}
+}
+})();</script>"""
+
 
 CSS = """
 :root{--bg:#0d0b08;--card:#1a160f;--card2:#221c12;--text:#f5efe3;--muted:#c9b995;
@@ -1116,7 +1348,7 @@ to{transform:rotate(6deg) translateX(9px)}}
 :root{--btn-radius:12px;--btn-min-h:44px;--btn-pad:.55rem .9rem}
 .btn,.share-big a,.share-big button,.mood-chip,nav.main-nav a,.social a,
 .sortbtn,.topic,.fav-btn,.sleep-btn,.radio-btn,.back,#toTop,
-.theme-switch button,.continue-btn,.fav-clear{
+.theme-switch button,.continue-btn,.fav-clear,.quiz-btn,.quote-btn{
 border-radius:var(--btn-radius);min-height:var(--btn-min-h);
 display:inline-flex;align-items:center;justify-content:center;gap:.4rem;
 padding:var(--btn-pad);font-family:inherit;font-weight:800;font-size:.95rem;
@@ -1124,7 +1356,8 @@ line-height:1.25;text-align:center;text-decoration:none;cursor:pointer;
 border:2px solid var(--border);transition:filter .15s,border-color .15s,background .15s}
 .btn:hover,.share-big a:hover,.share-big button:hover,.mood-chip:hover,
 nav.main-nav a:hover,.social a:hover,.sortbtn:hover,.topic:hover,
-.fav-btn:hover,.sleep-btn:hover,.radio-btn:hover,.back:hover{filter:brightness(1.07)}
+.fav-btn:hover,.sleep-btn:hover,.radio-btn:hover,.back:hover,
+.quiz-btn:hover,.quote-btn:hover{filter:brightness(1.07)}
 button:focus-visible,a:focus-visible{outline:3px solid var(--gold2);outline-offset:2px}
 /* Top nav: real pill buttons, easy clicking, wrap by width */
 .bar nav.main-nav{display:flex;flex-wrap:wrap;gap:.45rem;align-items:center;justify-content:flex-end}
@@ -1275,6 +1508,58 @@ border-color:#7fc98f;color:#174d24}
 .breathe .breathe-btn{width:100%;min-width:0}}
 @media(prefers-reduced-motion:reduce){#scrollCrown{display:none}
 .breathe-circle{transition:none}}
+
+/* ===== BATCH 4 ===== */
+/* Daily streak crown near the greeting; crown grows with the streak */
+.streak-crown{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;
+color:var(--gold2);font-weight:800;margin:.1rem 0 .6rem;min-height:44px}
+.streak-crown .crown{font-size:1.35rem;line-height:1}
+.streak-crown[data-tier="3"] .crown{font-size:1.65rem}
+.streak-crown[data-tier="7"] .crown{font-size:1.95rem}
+.streak-crown[data-tier="14"] .crown{font-size:2.25rem}
+.streak-crown[data-tier="30"] .crown{font-size:2.6rem;
+filter:drop-shadow(0 3px 8px rgba(242,201,76,.65))}
+/* Listening passport stamps: locked grey dashed, earned gold crown */
+.passport{background:var(--card);border:1px solid var(--border);
+border-top:4px solid var(--gold);border-radius:14px;
+padding:.85rem 1rem;margin:0 0 1.2rem}
+.passport h2{margin:0 0 .35rem;font-size:1.12rem}
+.stamps{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));
+gap:.55rem;margin-top:.7rem}
+.stamp{display:flex;flex-direction:column;align-items:center;justify-content:center;
+gap:.15rem;min-height:112px;padding:.7rem .45rem;text-align:center;
+border:2px dashed var(--border);border-radius:14px;color:var(--muted);
+text-decoration:none;background:var(--card2)}
+.stamp .stamp-crown{font-size:1.55rem;line-height:1;
+filter:grayscale(1);opacity:.32}
+.stamp .stamp-icon{font-size:1.2rem;line-height:1.2}
+.stamp .stamp-name{font-weight:900;line-height:1.25;font-size:.92rem}
+.stamp .stamp-status{font-size:.8rem;font-weight:700}
+.stamp.earned{border:2px solid var(--gold);color:var(--text);
+background:linear-gradient(180deg,rgba(242,201,76,.22),rgba(242,201,76,.07));
+transform:rotate(-2deg)}
+.stamp.earned .stamp-crown{filter:none;opacity:1}
+.stamp.earned .stamp-status{color:var(--gold2)}
+.stamp-toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);
+z-index:60;pointer-events:none;background:var(--gold);color:#171106;
+padding:.65rem 1.1rem;border-radius:999px;font-weight:900;
+box-shadow:0 8px 24px rgba(0,0,0,.45);max-width:92vw;text-align:center}
+/* Quote card button lives inside the share row (related together) */
+.quote-btn{background:#f7e7bd;border-color:#d9b95c;color:#5c4300;width:100%}
+/* Daily Wonder quiz inside the Daily Wonder box */
+.quiz{margin-top:.85rem;border-top:1px solid var(--border);padding-top:.75rem}
+.quiz-title{font-weight:900;color:var(--gold2);margin:0 0 .3rem}
+.quiz-clue{margin:0 0 .6rem}
+.quiz-choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:.45rem}
+.quiz-btn{background:#fdeeda;border-color:#f0bd85;color:#5c3a00;width:100%}
+.quiz-btn.correct{background:#bfe8c8;border-color:#3f9e57;color:#123d1e}
+.quiz-btn.wrong{background:#fbd3dc;border-color:#d96b84;color:#5e1224}
+.quiz-btn:disabled{opacity:.85;cursor:default}
+.quiz-feedback{margin:.6rem 0 0;font-weight:700}
+@media(max-width:640px){.stamps{grid-template-columns:repeat(auto-fit,minmax(96px,1fr))}
+.stamp{min-height:102px}}
+@media(prefers-reduced-motion:reduce){.stamp.earned{transform:none}
+.quiz-btn,.quote-btn{transition:none}}
 
 """
 
@@ -1448,6 +1733,7 @@ if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)
 <a href="{root}about.html">About Me</a>
 <a href="{root}guestbook.html">Guestbook</a>
 <a href="{root}favorites.html">&#10084; Favorites</a>
+<a href="{root}passport.html">&#128081; Passport</a>
 <a href="{LINKTREE}" target="_blank" rel="noopener">More from ChanaUnleashed</a>
 <span class="theme-switch" role="group" aria-label="Theme">
 <button id="themeSun" type="button" aria-label="Light theme" title="Light theme">&#9728;&#65039;</button>
@@ -1693,6 +1979,7 @@ else{{last=0;raf=requestAnimationFrame(frame);}}}});
 </script>
 {BATCH2_SCRIPT}
 {BATCH3_SCRIPT}
+{BATCH4_SCRIPT}
 <script data-goatcounter="https://chanaunleashed.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 </body>
 </html>
@@ -1971,7 +2258,8 @@ def build():
                 f'data-title="{html.escape(ep["title"], quote=True)}" '
                 f'data-show="{html.escape(title, quote=True)}" '
                 f'data-href="{html.escape(ep["slug"] + ".html", quote=True)}" '
-                f'data-cover="{html.escape(ep["cover"], quote=True)}"></audio>'
+                f'data-cover="{html.escape(ep["cover"], quote=True)}" '
+                f'data-show-slug="{html.escape(slug, quote=True)}"></audio>'
                 if ep["audio"] else ""
             )
             sleep_controls = ""
@@ -2027,8 +2315,12 @@ def build():
             ep_badges = '<div class="badges" style="margin:.6rem 0">' + "".join(
                 f'<span class="badge">{html.escape(x)}</span>'
                 for x in [ep["date_label"], ep["duration"]] if x) + "</div>"
-            share_markup = share_row(page_url, f'{ep["title"]} \u2014 {title}',
-                                     "Share this episode", " share-compact")
+            quote_points = key_takeaways(ep["raw_desc"], limit=1)
+            share_markup = share_row(
+                page_url, f'{ep["title"]} \u2014 {title}',
+                "Share this episode", " share-compact",
+                quote_card={"text": quote_points[0] if quote_points else ep["title"],
+                       "title": ep["title"], "show": title})
             share_row_top = share_markup
             # Flow: share (upper, stay here) -> watch player -> platform
             # buttons under the player (go only if you want) -> search/more.
@@ -2225,18 +2517,31 @@ btn.textContent=newest?"Sort: Newest first":"Sort: Oldest first";
             f'alt="{html.escape(w["title"], quote=True)} cover art" loading="lazy"></a>'
             if w.get("cover") else ""
         )
+        def wonder_clue(e):
+            # Quiz clue: the episode description's own first sentence.
+            text = e.get("desc_plain", "").strip()
+            first = re.split(r"(?<=[.!?])\s+", text)[0].strip() if text else ""
+            return first[:230] if len(first) >= 25 else "One minute, one wonder."
+        wonder_json = json.dumps([
+            {"title": e["title"], "href": f'shows/{e["show_slug"]}/{e["slug"]}.html',
+             "cover": e.get("cover", ""), "clue": wonder_clue(e)}
+            for e in wonder_eps
+        ], ensure_ascii=False).replace("</", "<\\/")
         wonder_html = f"""
 <section class="daily-wonder{accent_class('one-minute-wonder')}" aria-label="Daily wonder">
 {w_cover}<div>
 <h2>&#10024; Daily Wonder — one minute, one wonder</h2>
 <p class="feat-title"><a id="wonderTitle" href="{w_href}">{html.escape(w['title'])}</a></p>
 <p class="card-meta">A new wonder every day from One Minute Wonder with ChanaUnleashed.</p>
+<p style="margin-top:.6rem"><button type="button" class="quote-btn" id="wonderQuote" data-quote data-quote-text="{html.escape(w['title'], quote=True)}" data-quote-title="{html.escape(w['title'], quote=True)}" data-quote-show="One Minute Wonder with ChanaUnleashed">&#128081; Quote card</button></p>
+<div class="quiz" aria-label="Daily Wonder quiz">
+<p class="quiz-title">&#129513; Daily Wonder quiz</p>
+<p class="quiz-clue" id="quizClue"></p>
+<div class="quiz-choices" id="quizChoices" role="group" aria-label="Quiz choices"></div>
+<p class="quiz-feedback" id="quizFeedback" aria-live="polite"></p>
+</div>
+<script type="application/json" id="wonderData">{wonder_json}</script>
 </div></section>"""
-        wonder_json = json.dumps([
-            {"title": e["title"], "href": f'shows/{e["show_slug"]}/{e["slug"]}.html',
-             "cover": e.get("cover", "")}
-            for e in wonder_eps
-        ], ensure_ascii=False).replace("</", "<\\/")
 
     # Mood radio: tap a mood chip -> radio plays INSIDE the mood box,
     # his own episode audio, one episode after another. Tap-only,
@@ -2263,6 +2568,7 @@ btn.textContent=newest?"Sort: Newest first":"Sort: Oldest first";
                     e = eps[i]
                     queue.append({
                         "title": e["title"], "show": e["show_title"],
+                        "slug": e["show_slug"],
                         "audio": e["audio"], "cover": e.get("cover", ""),
                         "href": f'shows/{e["show_slug"]}/{e["slug"]}.html',
                     })
@@ -2338,6 +2644,7 @@ btn.textContent=newest?"Sort: Newest first":"Sort: Oldest first";
         'c.classList.toggle("active",on);c.setAttribute("aria-pressed",on?"true":"false")})}'
         'function play(i){if(!queue.length)return;idx=((i%queue.length)+queue.length)%queue.length;'
         'var ep=queue[idx];audio.src=ep.audio;cover.src=ep.cover||"";'
+        'audio.setAttribute("data-show-slug",ep.slug||"");'
         'cover.alt=ep.title+" cover art";title.textContent=ep.title;'
         'show.textContent=ep.show+" · "+(idx+1)+" / "+queue.length;'
         'open.href=ep.href;box.hidden=false;'
@@ -2363,6 +2670,7 @@ btn.textContent=newest?"Sort: Newest first":"Sort: Oldest first";
     home_body = f"""
 <section class="home-hero" aria-label="ChanaUnleashed">
 <p class="king-greeting" id="kingGreeting">Welcome, friend &#128081;</p>
+<p class="streak-crown" data-streak aria-live="polite"></p>
 <h1>Podcasts for outwork the algorithm!</h1>
 <p class="subtitle">Nine original ChanaUnleashed shows: health, sleep, mystery, psychology,
 wonders, money, Buddhism, friendly company, and personal safety. Every episode has its own
@@ -2377,6 +2685,7 @@ or read <a href="about.html">more about ChanaUnleashed</a>.</p>
 <section class="continue-strip" id="continueStrip" aria-label="Continue listening" hidden></section>
 <section class="fav-strip" id="favStrip" aria-label="Your favorites" hidden>
 <h2>&#10084; Your favorites</h2><div class="strip-row"></div></section>
+{passport_html(feeds)}
 <div class="road-strip" id="roadStrip" aria-hidden="true"><img id="roadVehicle" src="king-queen-bike.webp" alt="" loading="lazy"></div>
 {wonder_html}
 {top_actions()}
@@ -2411,6 +2720,9 @@ var day=Math.floor(Date.UTC(now.getFullYear(),now.getMonth(),now.getDate())/8640
 var w=wonders[((day%wonders.length)+wonders.length)%wonders.length];
 var t=document.getElementById("wonderTitle");
 if(t){{t.textContent=w.title;t.href=w.href;}}
+var wq=document.getElementById("wonderQuote");
+if(wq){{wq.setAttribute("data-quote-text",w.title);
+wq.setAttribute("data-quote-title",w.title);}}
 var cl=document.getElementById("wonderCoverLink"),ci=document.getElementById("wonderCover");
 if(cl)cl.href=w.href;
 if(ci&&w.cover){{ci.src=w.cover;ci.alt=w.title+" cover art";}}
@@ -2566,6 +2878,31 @@ you are here.</p>
               "favorites.html", favorites_body),
         encoding="utf-8")
     sitemap.append("favorites.html")
+
+    # Listening Passport page: stamps + streak crown together.
+    # Earned on the visitor's device when a show's audio plays.
+    passport_body = (
+        "<h1>&#128081; Listening Passport</h1>"
+        '<p class="streak-crown" data-streak aria-live="polite"></p>'
+        '<p class="subtitle">Nine shows, nine crown stamps. Play any '
+        "episode — on its page or in the mood radio — and that show's "
+        "stamp is yours. Everything stays on your own device, no account, "
+        "no pressure: come back whenever you like, your crown keeps "
+        "growing day by day.</p>"
+        + passport_html(feeds, full=True)
+        + '<p><a class="btn" href="index.html">Browse podcasts</a> '
+          '<a class="btn" href="favorites.html">&#10084; Your favorites</a></p>'
+        + share_row(f"{SITE_URL}/passport.html",
+                    "My ChanaUnleashed Listening Passport",
+                    "Share ChanaUnleashed")
+        + SHARE_SCRIPT
+    )
+    (OUT / "passport.html").write_text(
+        shell("Listening Passport",
+              "Earn crown stamps for all nine ChanaUnleashed shows and grow your daily streak crown.",
+              "passport.html", passport_body),
+        encoding="utf-8")
+    sitemap.append("passport.html")
 
     # Health Picks page: every affiliate product link from Health descriptions.
     # Each tile shows the product image on top (Amazon image pattern via
