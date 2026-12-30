@@ -1024,6 +1024,152 @@ paintCount();
 })();</script>"""
 
 
+
+# Visitor-side Batch 6: mini player across pages + install/offline.
+# Mini player: same-page audio keeps playing in its own element; the
+# mini bar appears when that player scrolls off screen. State persists
+# in sessionStorage, so the next page shows a paused resume mini
+# player (tap to play; browsers block autoplay, and we never try).
+# Install: button only when the browser says installable, dismissible
+# forever. Service worker registered relative to the manifest path.
+BATCH6_SCRIPT = """<script>(function(){
+function sload(k){try{return JSON.parse(sessionStorage.getItem(k))}catch(e){return null}}
+function ssave(k,v){try{sessionStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+function sclear(k){try{sessionStorage.removeItem(k)}catch(e){}}
+var root="./";
+var man=document.querySelector('link[rel="manifest"]');
+if(man){var mh=man.getAttribute("href")||"./manifest.webmanifest";
+root=mh.replace(/manifest\\.webmanifest$/,"")||"./";}
+/* ---- Mini player ---- */
+var KEY="cu-mini",bar=document.getElementById("miniPlayer"),
+miniAudio=document.getElementById("miniAudio"),
+mCover=document.getElementById("miniCover"),mTitle=document.getElementById("miniTitle"),
+mShow=document.getElementById("miniShow"),mToggle=document.getElementById("miniToggle"),
+mClose=document.getElementById("miniClose");
+var state=sload(KEY),sourceEl=null,sourceVisible=true,observer=null,lastSave=0,endTimer=null;
+function abs(u){try{return new URL(u,window.location.href).href}catch(e){return u||""}}
+function describe(a){
+if(a.hasAttribute("data-ep-key"))return{src:abs(a.currentSrc||a.src),
+title:a.getAttribute("data-title")||document.title,
+show:a.getAttribute("data-show")||"",
+cover:a.getAttribute("data-cover")||"",
+href:abs(a.getAttribute("data-href")||window.location.pathname),
+pos:a.currentTime||0};
+if(a.id==="moodAudio"){var t=document.getElementById("moodTitle"),
+sh=document.getElementById("moodShow"),cv=document.getElementById("moodCover"),
+op=document.getElementById("moodOpen");
+return{src:abs(a.currentSrc||a.src),title:t?t.textContent:document.title,
+show:sh?sh.textContent.split(" \\u00B7 ")[0]:"Mood radio",
+cover:cv?cv.src:"",href:op?abs(op.getAttribute("href")):window.location.href,
+pos:a.currentTime||0};}
+return{src:abs(a.currentSrc||a.src),title:document.title,show:"",
+cover:"",href:window.location.href,pos:a.currentTime||0};}
+function playingEl(){if(miniAudio&&!miniAudio.paused)return miniAudio;
+if(sourceEl&&!sourceEl.paused)return sourceEl;return null}
+function paint(){
+if(!bar)return;
+var show=!!(state&&state.src)&&(!sourceEl||!sourceVisible||!!playingEl()&&sourceEl===miniAudio);
+bar.hidden=!show;document.body.classList.toggle("mini-on",show);
+if(!show)return;
+mCover.src=state.cover||(root+"favicon.png");mCover.alt="";
+mTitle.textContent=state.title||"ChanaUnleashed";mTitle.href=state.href||"#";
+mShow.textContent=state.show||"";
+var on=!!playingEl();
+mToggle.innerHTML=on?"&#10073;&#10073;":"&#9654;";
+mToggle.setAttribute("aria-label",on?"Pause":"Play / resume");
+mToggle.setAttribute("aria-pressed",on?"true":"false");}
+function watch(el){
+if(observer)observer.disconnect();
+sourceEl=el;sourceVisible=true;
+if(el&&"IntersectionObserver" in window){
+observer=new IntersectionObserver(function(es){es.forEach(function(e){
+sourceVisible=e.isIntersecting;paint();});},{threshold:0.12});
+observer.observe(el);}paint();}
+function remember(a){
+if(!state)return;state.pos=a.currentTime||state.pos||0;state.ts=Date.now();
+ssave(KEY,state);}
+document.addEventListener("play",function(e){
+var a=e.target;if(!a||a.tagName!=="AUDIO"||a===miniAudio)return;
+if(endTimer){clearTimeout(endTimer);endTimer=null;}
+state=describe(a);ssave(KEY,state);watch(a);paint();
+},true);
+document.addEventListener("pause",function(e){
+var a=e.target;if(!a||a.tagName!=="AUDIO")return;
+if(state&&abs(a.currentSrc||a.src)===state.src){remember(a);paint();}
+},true);
+document.addEventListener("timeupdate",function(e){
+var a=e.target;if(!a||a.tagName!=="AUDIO"||!state)return;
+if(abs(a.currentSrc||a.src)!==state.src)return;
+var now=Date.now();if(now-lastSave>3000){lastSave=now;remember(a);}
+},true);
+document.addEventListener("ended",function(e){
+var a=e.target;if(!a||a.tagName!=="AUDIO")return;
+if(state&&abs(a.currentSrc||a.src)===state.src){
+endTimer=setTimeout(function(){state=null;sclear(KEY);
+if(miniAudio){miniAudio.pause();miniAudio.removeAttribute("src");}
+watch(null);paint();},900);}
+},true);
+if(mToggle)mToggle.addEventListener("click",function(){
+if(!state)return;
+var on=playingEl();
+if(on){on.pause();remember(on);paint();return;}
+if(sourceEl&&sourceEl!==miniAudio&&abs(sourceEl.currentSrc||sourceEl.src)===state.src){
+var p=sourceEl.play();if(p&&p.catch)p.catch(function(){});
+setTimeout(paint,60);return;}
+if(abs(miniAudio.currentSrc||miniAudio.src)!==state.src){
+miniAudio.src=state.src;
+miniAudio.addEventListener("loadedmetadata",function once(){
+miniAudio.removeEventListener("loadedmetadata",once);
+if(state.pos>3&&miniAudio.duration&&state.pos<miniAudio.duration-5)
+miniAudio.currentTime=state.pos;});}
+var pr=miniAudio.play();if(pr&&pr.catch)pr.catch(function(){});
+watch(miniAudio);sourceVisible=false;setTimeout(paint,60);});
+if(mClose)mClose.addEventListener("click",function(){
+if(sourceEl&&sourceEl!==miniAudio)sourceEl.pause();
+if(miniAudio)miniAudio.pause();
+state=null;sclear(KEY);watch(null);paint();});
+window.addEventListener("pagehide",function(){
+var on=playingEl()||sourceEl;if(on&&state)remember(on);});
+/* Restore after navigation: paused resume bar, no autoplay. If this
+   page already holds the same episode player, stay hidden until it
+   scrolls away. */
+if(state&&state.src){
+var match=null;
+document.querySelectorAll("audio").forEach(function(a){
+if(a!==miniAudio&&abs(a.currentSrc||a.src)===state.src)match=a;});
+if(match)watch(match);else{sourceEl=null;sourceVisible=false;paint();}
+}else paint();
+/* ---- Install app (only when browser offers it) + offline ---- */
+var installBtn=document.getElementById("installBtn"),
+installDismiss=document.getElementById("installDismiss"),deferred=null;
+var dismissed=false;
+try{dismissed=!!localStorage.getItem("cu-install-dismissed")}catch(e){}
+window.addEventListener("beforeinstallprompt",function(e){
+e.preventDefault();deferred=e;
+if(!dismissed&&installBtn){installBtn.hidden=false;
+if(installDismiss)installDismiss.hidden=false;}});
+if(installBtn)installBtn.addEventListener("click",function(){
+if(!deferred)return;deferred.prompt();
+if(deferred.userChoice)deferred.userChoice.then(function(){
+deferred=null;installBtn.hidden=true;
+if(installDismiss)installDismiss.hidden=true;});});
+if(installDismiss)installDismiss.addEventListener("click",function(){
+try{localStorage.setItem("cu-install-dismissed","1")}catch(e){}
+installBtn.hidden=true;installDismiss.hidden=true;});
+window.addEventListener("appinstalled",function(){
+if(installBtn)installBtn.hidden=true;
+if(installDismiss)installDismiss.hidden=true;});
+var offBar=document.getElementById("offlineBar");
+function paintOnline(){if(offBar)offBar.hidden=navigator.onLine;}
+window.addEventListener("online",paintOnline);
+window.addEventListener("offline",paintOnline);paintOnline();
+if("serviceWorker" in navigator&&
+(window.location.protocol==="https:"||window.location.hostname==="localhost")){
+window.addEventListener("load",function(){
+navigator.serviceWorker.register(root+"sw.js",{scope:root})
+.catch(function(){});});}
+})();</script>"""
+
 CSS = """
 :root{--bg:#0d0b08;--card:#1a160f;--card2:#221c12;--text:#f5efe3;--muted:#c9b995;
 --gold:#d4a72c;--gold2:#f2c94c;--border:#3a2f1a}
@@ -1424,7 +1570,7 @@ to{transform:rotate(6deg) translateX(9px)}}
 :root{--btn-radius:12px;--btn-min-h:44px;--btn-pad:.55rem .9rem}
 .btn,.share-big a,.share-big button,.mood-chip,nav.main-nav a,.social a,
 .sortbtn,.topic,.fav-btn,.sleep-btn,.radio-btn,.back,#toTop,
-.theme-switch button,.continue-btn,.fav-clear,.quiz-btn,.quote-btn{
+.theme-switch button,.continue-btn,.fav-clear,.quiz-btn,.quote-btn,.mini-btn,.install-btn{
 border-radius:var(--btn-radius);min-height:var(--btn-min-h);
 display:inline-flex;align-items:center;justify-content:center;gap:.4rem;
 padding:var(--btn-pad);font-family:inherit;font-weight:800;font-size:.95rem;
@@ -1433,7 +1579,7 @@ border:2px solid var(--border);transition:filter .15s,border-color .15s,backgrou
 .btn:hover,.share-big a:hover,.share-big button:hover,.mood-chip:hover,
 nav.main-nav a:hover,.social a:hover,.sortbtn:hover,.topic:hover,
 .fav-btn:hover,.sleep-btn:hover,.radio-btn:hover,.back:hover,
-.quiz-btn:hover,.quote-btn:hover{filter:brightness(1.07)}
+.quiz-btn:hover,.quote-btn:hover,.mini-btn:hover,.install-btn:hover{filter:brightness(1.07)}
 button:focus-visible,a:focus-visible{outline:3px solid var(--gold2);outline-offset:2px}
 /* Top nav: real pill buttons, easy clicking, wrap by width */
 .bar nav.main-nav{display:flex;flex-wrap:wrap;gap:.45rem;align-items:center;justify-content:flex-end}
@@ -1684,6 +1830,34 @@ will-change:transform,opacity}
 @media(prefers-reduced-motion:reduce){.hunt-crown{transition:none}
 .hunt-crown:hover{transform:none}}
 
+/* ===== BATCH 6: mini player + install/offline ===== */
+.mini-player{position:fixed;left:50%;transform:translateX(-50%);
+bottom:calc(.6rem + env(safe-area-inset-bottom));z-index:60;
+width:min(560px,calc(100vw - 1rem));display:flex;gap:.65rem;align-items:center;
+background:var(--card);border:2px solid var(--gold);border-radius:16px;
+padding:.5rem .6rem;box-shadow:0 12px 34px rgba(0,0,0,.5)}
+.mini-player[hidden]{display:none}
+.mini-player img{width:48px;height:48px;object-fit:cover;border-radius:10px;flex:0 0 auto}
+.mini-info{flex:1;min-width:0}
+.mini-title{display:block;font-weight:900;color:var(--text);text-decoration:none;
+white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mini-title:hover{color:var(--gold2)}
+.mini-show{display:block;color:var(--muted);font-size:.85rem;
+white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mini-btn{background:#f7e7bd;border-color:#d9b95c;color:#5c4300;flex:0 0 auto}
+.mini-close{background:var(--card);color:var(--text);width:44px;padding:0}
+body.mini-on{padding-bottom:92px}
+body.mini-on #toTop{bottom:calc(92px + env(safe-area-inset-bottom))}
+.install-row{display:flex;flex-wrap:wrap;gap:.45rem;justify-content:center}
+.install-btn{background:#d9f2df;border-color:#7fc98f;color:#14532d}
+.install-btn[hidden]{display:none}
+.offline-bar{position:fixed;top:0;left:0;right:0;z-index:70;text-align:center;
+background:#7a1f2b;color:#fff;font-weight:800;padding:.45rem .8rem}
+.offline-bar[hidden]{display:none}
+@media(max-width:640px){.mini-player img{width:42px;height:42px}
+.mini-btn{padding:.5rem .65rem}}
+@media(prefers-reduced-motion:reduce){.mini-btn,.install-btn{transition:none}}
+
 """
 
 
@@ -1844,6 +2018,7 @@ if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)
 <style>{CSS}</style>
 </head>
 <body>
+<div id="offlineBar" class="offline-bar" role="status" hidden>You are offline — saved pages still open. &#128081;</div>
 <div id="sky" aria-hidden="true"></div>
 <div id="scrollProgress" aria-hidden="true"><div id="scrollFill"></div><span id="scrollCrown">&#128081;</span></div>
 <header><div class="bar">
@@ -1870,8 +2045,16 @@ if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)
 <p>{html.escape(DISCLOSURE)}</p>
 <p>&copy; 2007 - 2026 ChanaUnleashed &middot; Podcasts for outwork the algorithm! &middot;
 <a href="{LINKTREE}" target="_blank" rel="noopener">linktr.ee/chanaunleashed</a></p>
+<p class="install-row"><button type="button" class="install-btn" id="installBtn" hidden>&#128242; Install ChanaUnleashed app</button><button type="button" class="install-btn" id="installDismiss" hidden>Not now</button></p>
 <p>Say hello in our <a href="{root}guestbook.html">Guestbook</a> — no email needed, tell us your country and your favourite episode.</p>
 </footer>
+<div id="miniPlayer" class="mini-player" role="region" aria-label="Mini player" hidden>
+<img id="miniCover" src="{root}favicon.png" alt="" loading="lazy">
+<div class="mini-info"><a class="mini-title" id="miniTitle" href="#">ChanaUnleashed</a>
+<span class="mini-show" id="miniShow"></span></div>
+<button type="button" class="mini-btn" id="miniToggle" aria-label="Play / resume" aria-pressed="false">&#9654;</button>
+<button type="button" class="mini-btn mini-close" id="miniClose" aria-label="Close mini player">&times;</button>
+<audio id="miniAudio" preload="none"></audio></div>
 <button id="toTop" type="button" aria-label="Back to top">&uarr; Top</button>
 <script>(function(){{var b=document.getElementById("toTop");function t(){{b.style.display=(window.scrollY>600)?"block":"none"}}window.addEventListener("scroll",t,{{passive:true}});t();b.addEventListener("click",function(){{window.scrollTo({{top:0,behavior:"smooth"}})}})}})();</script>
 <canvas id="sakura" aria-hidden="true"></canvas>
@@ -2129,6 +2312,7 @@ else{{last=0;raf=requestAnimationFrame(frame);}}}});
 {BATCH3_SCRIPT}
 {BATCH4_SCRIPT}
 {BATCH5_SCRIPT}
+{BATCH6_SCRIPT}
 <script data-goatcounter="https://chanaunleashed.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 </body>
 </html>
@@ -2834,9 +3018,7 @@ or read <a href="about.html">more about ChanaUnleashed</a>.</p>
 <section class="continue-strip" id="continueStrip" aria-label="Continue listening" hidden></section>
 <section class="fav-strip" id="favStrip" aria-label="Your favorites" hidden>
 <h2>&#10084; Your favorites</h2><div class="strip-row"></div></section>
-{passport_html(feeds)}
 <div class="road-strip" id="roadStrip" aria-hidden="true"><img class="road-veh" id="roadVehicle" src="king-queen-bike.webp" alt="" loading="lazy"><svg class="road-veh" id="vehTrain" viewBox="0 0 220 84" hidden><circle cx="168" cy="10" r="7" fill="#cfd6dd" opacity=".85"/><circle cx="182" cy="6" r="9" fill="#e6ebef" opacity=".7"/><rect x="18" y="18" width="46" height="40" rx="5" fill="#7a1f2b"/><rect x="24" y="25" width="24" height="20" rx="3" fill="#ffe9a8"/><rect x="64" y="30" width="104" height="28" rx="13" fill="#2456a6"/><rect x="150" y="14" width="16" height="20" fill="#333"/><rect x="144" y="10" width="28" height="8" rx="3" fill="#333"/><circle cx="176" cy="44" r="11" fill="#f2c94c"/><path d="M182 52 L214 72 L176 72Z" fill="#d4a72c"/><rect x="14" y="56" width="172" height="7" rx="3" fill="#4a2c14"/><circle cx="42" cy="70" r="12" fill="#222"/><circle cx="42" cy="70" r="5" fill="#f2c94c"/><circle cx="96" cy="72" r="10" fill="#222"/><circle cx="96" cy="72" r="4" fill="#f2c94c"/><circle cx="146" cy="72" r="10" fill="#222"/><circle cx="146" cy="72" r="4" fill="#f2c94c"/><path d="M78 38 l6-9 6 9 6-11 6 11 6-9 5 9z" fill="#f2c94c"/></svg><svg class="road-veh" id="vehBoat" viewBox="0 0 220 84" hidden><path d="M104 6 L104 52 L150 52Z" fill="#fff6dd"/><path d="M98 14 L98 52 L62 52Z" fill="#f4a9c4"/><rect x="100" y="4" width="5" height="54" fill="#7a4a21"/><path d="M105 5 l26 6-26 7z" fill="#e63946"/><path d="M96 22 l4-7 4 7 4-8 4 8 4-7 3 7z" fill="#f2c94c"/><path d="M28 56 H196 L176 78 H52Z" fill="#7a1f2b"/><path d="M28 56 H196 L190 64 H36Z" fill="#d4a72c"/><circle cx="76" cy="70" r="5" fill="#ffe9a8"/><circle cx="110" cy="70" r="5" fill="#ffe9a8"/><circle cx="144" cy="70" r="5" fill="#ffe9a8"/><path d="M8 82 q14-8 28 0 t28 0 t28 0 t28 0 t28 0 t28 0 t28 0" fill="none" stroke="#4aa3df" stroke-width="4" stroke-linecap="round"/></svg><svg class="road-veh veh-air" id="vehPlane" viewBox="0 0 220 84" hidden><path d="M14 44 Q60 30 128 30 L188 38 Q212 42 212 50 Q212 58 186 60 L120 62 Q48 62 14 54Z" fill="#eef3f8"/><path d="M20 46 L4 22 L30 24 L44 42Z" fill="#2456a6"/><path d="M96 58 L74 82 L104 82 L126 60Z" fill="#e63946"/><path d="M104 32 L88 12 L112 12 L126 31Z" fill="#f2c94c"/><circle cx="70" cy="46" r="5" fill="#7fc4e8"/><circle cx="92" cy="45" r="5" fill="#7fc4e8"/><circle cx="114" cy="45" r="5" fill="#7fc4e8"/><circle cx="136" cy="46" r="5" fill="#7fc4e8"/><path d="M168 38 q18 4 24 12-14 6-28 4z" fill="#7fc4e8"/><path d="M44 52 l5-8 5 8 5-9 5 9 5-8 4 8z" fill="#d4a72c"/></svg><svg class="road-veh veh-air" id="vehBalloon" viewBox="0 0 220 84" hidden><path d="M110 2 Q152 2 152 34 Q152 56 124 66 H96 Q68 56 68 34 Q68 2 110 2Z" fill="#e63946"/><path d="M110 2 Q128 4 128 34 Q128 54 118 66 H102 Q92 54 92 34 Q92 4 110 2Z" fill="#ffd166"/><path d="M84 8 Q96 22 96 66 H90 Q74 48 76 26Z" fill="#4aa3df" opacity=".8"/><path d="M136 8 Q124 22 124 66 H130 Q146 48 144 26Z" fill="#4aa3df" opacity=".8"/><path d="M98 40 l5-9 5 9 5-11 5 11 5-9 4 9z" fill="#f2c94c"/><path d="M96 66 L100 76 M124 66 L120 76" stroke="#7a4a21" stroke-width="3"/><rect x="98" y="74" width="24" height="10" rx="2" fill="#b07a3f"/></svg></div>
-{wonder_html}
 {top_actions()}
 {share_row(f"{SITE_URL}/", "ChanaUnleashed — Podcasts for outwork the algorithm!", "Share ChanaUnleashed")}
 <div class="toolbar">
@@ -2852,6 +3034,8 @@ or read <a href="about.html">more about ChanaUnleashed</a>.</p>
 <div class="grid">{''.join(show_cards)}</div>
 <h2>Latest episodes</h2>
 <div class="grid">{latest_cards}</div>
+{passport_html(feeds)}
+{wonder_html}
 <p style="margin-top:2rem"><a class="btn" href="{LINKTREE}" target="_blank" rel="noopener">More from ChanaUnleashed</a></p>
 {top_actions()}
 <h2>Share ChanaUnleashed</h2>
@@ -3201,16 +3385,85 @@ document.getElementsByTagName("head")[0].appendChild(s);}})();
         'Try search on the home page, or browse all nine shows.</p>'
         '<p><a class="btn" href="./index.html">Go to podcasts</a></p>'), encoding="utf-8")
 
+    icon_src = "favicon.png" if HAS_FAVICON else ICON_URL
+    icon_type_m = "image/png" if HAS_FAVICON else "image/jpeg"
     (OUT / "manifest.webmanifest").write_text(json.dumps({
         "name": "ChanaUnleashed Podcasts", "short_name": "ChanaUnleashed",
         "description": "Nine original podcasts. Podcasts for outwork the algorithm!",
-        "start_url": ".", "scope": ".", "display": "standalone",
+        "id": ".", "start_url": ".", "scope": ".", "display": "standalone",
+        "orientation": "portrait", "lang": "en",
+        "categories": ["entertainment", "music", "education"],
         "background_color": "#0d0b08", "theme_color": "#0d0b08",
-        "icons": [{"src": "favicon.png" if HAS_FAVICON else ICON_URL,
-                   "sizes": "512x512",
-                   "type": "image/png" if HAS_FAVICON else "image/jpeg",
-                   "purpose": "any"}],
+        "icons": [
+            {"src": icon_src, "sizes": "512x512", "type": icon_type_m,
+             "purpose": "any"},
+            {"src": icon_src, "sizes": "512x512", "type": icon_type_m,
+             "purpose": "maskable"},
+        ],
     }, indent=2), encoding="utf-8")
+
+    # Offline fallback page (served by the service worker).
+    (OUT / "offline.html").write_text(shell(
+        "Offline", "You are offline. Saved ChanaUnleashed pages still open.",
+        "offline.html",
+        '<h1>You are offline &#128081;</h1>'
+        '<p class="subtitle">No connection right now. Pages you already '
+        'visited still open from your device, and everything returns '
+        'when you are back online.</p>'
+        '<p><a class="btn" href="./index.html">Open saved home</a> '
+        '<a class="btn" href="./passport.html">My passport</a></p>'),
+        encoding="utf-8")
+
+    # Service worker, generated by the build into dist root (sw.js) so
+    # only build.py needs uploading. Cache version = hash of the CSS +
+    # scripts + newest episode, so every real update busts old caches.
+    # Navigations: network-first (fresh pages), fallback to the cached
+    # visited page, then offline.html. Same-origin static assets:
+    # stale-while-revalidate. Audio/YouTube/cross-origin: untouched.
+    sw_version = hashlib.sha256(
+        (CSS + BATCH6_SCRIPT + (latest[0]["slug"] if latest else "")
+         + str(len(latest))).encode("utf-8")).hexdigest()[:12]
+    precache = ["./", "./index.html", "./offline.html",
+                "./manifest.webmanifest", "./favicon.png",
+                "./king-gold.jpg", "./queen.jpg",
+                "./passport.html", "./favorites.html", "./about.html",
+                "./music.html", "./topics.html", "./health-picks.html",
+                "./guestbook.html"]
+    precache += ["./" + p for p in sitemap
+                 if p.startswith("shows/") and p.endswith("/index.html")]
+    sw_js = (
+        '"use strict";\n'
+        f'var CACHE="cu-{sw_version}";\n'
+        f'var CORE={json.dumps(precache)};\n'
+        'self.addEventListener("install",function(e){'
+        'e.waitUntil(caches.open(CACHE).then(function(c){'
+        'return Promise.all(CORE.map(function(u){'
+        'return c.add(u).catch(function(){});}));})'
+        '.then(function(){return self.skipWaiting();}));});\n'
+        'self.addEventListener("activate",function(e){'
+        'e.waitUntil(caches.keys().then(function(keys){'
+        'return Promise.all(keys.map(function(k){'
+        'return k===CACHE?null:caches.delete(k);}));})'
+        '.then(function(){return self.clients.claim();}));});\n'
+        'self.addEventListener("fetch",function(e){'
+        'var req=e.request;if(req.method!=="GET")return;'
+        'var url=new URL(req.url);'
+        'if(url.origin!==self.location.origin)return;'
+        'if(req.mode==="navigate"){'
+        'e.respondWith(fetch(req).then(function(res){'
+        'var copy=res.clone();'
+        'caches.open(CACHE).then(function(c){c.put(req,copy);});'
+        'return res;}).catch(function(){'
+        'return caches.match(req,{ignoreSearch:true}).then(function(hit){'
+        'return hit||caches.match("./offline.html");});}));return;}'
+        'e.respondWith(caches.match(req).then(function(hit){'
+        'var net=fetch(req).then(function(res){'
+        'if(res&&res.ok){var copy=res.clone();'
+        'caches.open(CACHE).then(function(c){c.put(req,copy);});}'
+        'return res;}).catch(function(){return hit;});'
+        'return hit||net;}));});\n'
+    )
+    (OUT / "sw.js").write_text(sw_js, encoding="utf-8")
 
     (OUT / "opensearch.xml").write_text(
         '<?xml version="1.0" encoding="UTF-8"?>\n'
