@@ -30,6 +30,9 @@ FAVICON_SRC = Path(__file__).parent / "favicon.png"  # gold King, 512x512, in re
 HAS_FAVICON = FAVICON_SRC.exists()
 KING_GOLD_SRC = Path(__file__).parent / "king-gold.jpg"  # gold King hero background, repo root
 QUEEN_SRC = Path(__file__).parent / "queen.jpg"  # small Queen portrait, repo root
+ROYAL_IMGS = ["king-full-1.webp", "king-full-2.webp", "king-full-3.webp",
+              "king-full-4.webp", "queen-full.webp",
+              "king-queen-bike.webp", "king-queen-car.webp"]  # repo root
 ITUNES = "{http://www.itunes.com/dtds/podcast-1.0.dtd}"
 DISCLOSURE = (
     "Some links on this site are affiliate links. If you buy through them, "
@@ -591,11 +594,18 @@ border-radius:18px;padding:1.4rem;margin:1.75rem 0}
 .featured .feat-title a{color:var(--text);text-decoration:none}
 .featured .feat-title a:hover{color:var(--gold2)}
 @media(max-width:640px){.featured{grid-template-columns:1fr;padding:1rem}}
-/* Dark/light theme toggle (default dark) */
-#themeToggle{margin-left:1.25rem;background:var(--card);color:var(--gold2);
-border:1px solid var(--border);border-radius:999px;width:2.4rem;height:2.4rem;
-font-size:1.15rem;line-height:1;cursor:pointer;font-family:inherit;vertical-align:middle}
-#themeToggle:hover{border-color:var(--gold)}
+/* Dark/light theme: BOTH sun + moon buttons, active highlighted */
+.theme-switch{margin-left:1.25rem;display:inline-flex;gap:.35rem;vertical-align:middle}
+.theme-switch button{background:var(--card);border:1px solid var(--border);
+border-radius:999px;width:2.4rem;height:2.4rem;font-size:1.05rem;line-height:1;
+cursor:pointer;font-family:inherit;opacity:.55;transition:opacity .25s,border-color .25s,box-shadow .25s}
+.theme-switch button:hover{border-color:var(--gold);opacity:.9}
+.theme-switch button.active{opacity:1;border-color:var(--gold);
+box-shadow:0 0 0 2px rgba(212,167,44,.35),0 0 14px rgba(242,201,76,.45)}
+#themeSun{animation:sunBlink 3.2s ease-in-out infinite}
+#themeMoon{animation:moonDarken 4.4s ease-in-out infinite}
+@keyframes sunBlink{0%,100%{filter:brightness(1)}50%{filter:brightness(1.35) drop-shadow(0 0 5px rgba(242,201,76,.8))}}
+@keyframes moonDarken{0%,100%{filter:brightness(1)}50%{filter:brightness(.55)}}
 html[data-theme="light"]{--bg:#faf6ec;--card:#ffffff;--card2:#f3ead6;--text:#241c0e;
 --muted:#6b5a38;--gold:#c9971c;--gold2:#8a6208;--border:#ddd0ae}
 html[data-theme="light"] header{background:#fff8ea}
@@ -620,24 +630,24 @@ html[data-theme="light"] .notes a:hover,html[data-theme="light"] .actions-top .b
 html[data-theme="light"] .mood-chip:hover,html[data-theme="light"] .daily-wonder .feat-title a:hover,
 html[data-theme="light"] .daily-wonder h2{color:#8a6208}
 /* Sakura rain + pile (canvas overlay, never blocks clicks) */
-#sakura{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:5}
-/* King + Queen bottom figures, rotating actions */
-#royalWalk{position:fixed;left:0;right:0;bottom:10px;height:72px;z-index:14;
-pointer-events:none;overflow:visible}
-.royal{position:absolute;bottom:12px;width:52px;height:52px;border-radius:50%;
-border:2px solid var(--gold);overflow:hidden;background:#fff;
-box-shadow:0 4px 14px rgba(0,0,0,.45)}
-.royal img{width:100%;height:100%;object-fit:cover;display:block;
-animation:royalBob .55s ease-in-out infinite alternate}
-@keyframes royalBob{from{transform:translateY(0) rotate(-2deg)}
-to{transform:translateY(-4px) rotate(2deg)}}
-#royalHeart{position:absolute;bottom:58px;left:calc(50% - 11px);font-size:22px;
+header,main,footer{position:relative;z-index:2}
+#sakura{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:1;opacity:.55}
+/* King + Queen full-body bottom figures, rotating actions (no cycling).
+   Vehicles live in the home road strip, never here. */
+#royalWalk{position:fixed;left:0;right:0;bottom:14px;height:104px;z-index:14;
+pointer-events:none;overflow:visible;transition:opacity .6s}
+#royalWalk.near-footer{opacity:.1}
+#royalWalk.near-footer .royal{pointer-events:none}
+.royal{position:absolute;bottom:0;height:96px;pointer-events:auto}
+.royal img{height:100%;width:auto;display:block;transform-origin:50% 100%;
+transition:transform .35s ease;animation:royalBob .55s ease-in-out infinite alternate;
+filter:drop-shadow(0 4px 8px rgba(0,0,0,.45))}
+.royal:hover img,.royal:active img{animation:none;transform:scale(1.3)}
+@keyframes royalBob{from{transform:translateY(0) rotate(-1.5deg)}
+to{transform:translateY(-4px) rotate(1.5deg)}}
+#royalHeart{position:absolute;bottom:88px;left:calc(50% - 11px);font-size:22px;
 color:#e75480;opacity:0;text-shadow:0 2px 8px rgba(0,0,0,.35)}
-#royalBike{position:absolute;bottom:0;width:118px;height:44px;opacity:0}
-#royalBike .wheel{transform-origin:center;transform-box:fill-box;
-animation:wheelSpin .7s linear infinite}
-@keyframes wheelSpin{to{transform:rotate(360deg)}}
-.bubble{position:absolute;bottom:64px;border-radius:50%;opacity:0;
+.bubble{position:absolute;bottom:92px;border-radius:50%;opacity:0;
 border:1.5px solid rgba(150,200,255,.85);
 background:radial-gradient(circle at 32% 30%,rgba(255,255,255,.95),rgba(170,215,255,.18) 55%,rgba(170,215,255,.05));
 box-shadow:inset 0 0 6px rgba(255,255,255,.5)}
@@ -645,23 +655,16 @@ box-shadow:inset 0 0 6px rgba(255,255,255,.5)}
 .act-walk #royalKing{animation:kingWalkMeet 24s linear infinite}
 .act-walk #royalQueen{animation:queenWalkMeet 24s linear infinite}
 .act-walk #royalHeart{animation:heartPop 24s linear infinite}
-@keyframes kingWalkMeet{0%{left:-70px}38%,54%{left:calc(50% - 58px)}
+@keyframes kingWalkMeet{0%{left:-90px}38%,54%{left:calc(50% - 92px)}
 90%,100%{left:calc(100% + 10px)}}
-@keyframes queenWalkMeet{0%{left:calc(100% + 10px)}38%,54%{left:calc(50% + 6px)}
-90%,100%{left:calc(100% + 74px)}}
+@keyframes queenWalkMeet{0%{left:calc(100% + 10px)}38%,54%{left:calc(50% + 4px)}
+90%,100%{left:calc(100% + 96px)}}
 @keyframes heartPop{0%,39%{opacity:0;transform:scale(.4) translateY(6px)}
 44%,52%{opacity:1;transform:scale(1.15) translateY(0)}
 57%,100%{opacity:0;transform:scale(.6) translateY(-10px)}}
-/* Action 2: cycling together */
-.act-cycle #royalKing{bottom:30px;animation:kingCycle 24s linear infinite}
-.act-cycle #royalQueen{bottom:30px;animation:queenCycle 24s linear infinite}
-.act-cycle #royalBike{opacity:1;animation:bikeCycle 24s linear infinite}
-@keyframes kingCycle{0%{left:-70px}90%,100%{left:calc(100% + 10px)}}
-@keyframes queenCycle{0%{left:-134px}90%,100%{left:calc(100% - 54px)}}
-@keyframes bikeCycle{0%{left:-140px}90%,100%{left:calc(100% - 58px)}}
-/* Action 3: soap bubbles */
-.act-bubbles #royalKing{left:calc(50% - 58px)}
-.act-bubbles #royalQueen{left:calc(50% + 6px)}
+/* Action 2: soap bubbles */
+.act-bubbles #royalKing{left:calc(50% - 92px)}
+.act-bubbles #royalQueen{left:calc(50% + 4px)}
 .act-bubbles .bubble{animation:bubbleFloat 3.6s ease-in infinite}
 .bubble.b1{left:calc(50% - 6px);width:16px;height:16px;animation-delay:0s!important}
 .bubble.b2{left:calc(50% + 14px);width:11px;height:11px;animation-delay:.8s!important}
@@ -673,23 +676,42 @@ box-shadow:inset 0 0 6px rgba(255,255,255,.5)}
 88%{opacity:.85;transform:translate(14px,-118px) scale(1.05)}
 92%{opacity:0;transform:translate(16px,-126px) scale(1.35)}
 100%{opacity:0;transform:translate(16px,-126px) scale(1.35)}}
-/* Action 4: holding hands, hearts */
-.act-hands #royalKing{left:calc(50% - 54px);animation:royalSway 2.4s ease-in-out infinite alternate}
+/* Action 3: holding hands, hearts */
+.act-hands #royalKing{left:calc(50% - 88px);animation:royalSway 2.4s ease-in-out infinite alternate}
 .act-hands #royalQueen{left:calc(50% + 2px);animation:royalSway 2.4s ease-in-out infinite alternate-reverse}
 .act-hands #royalHeart{animation:heartFloat 3s ease-in-out infinite}
-@keyframes royalSway{from{transform:rotate(-3deg)}to{transform:rotate(3deg)}}
+@keyframes royalSway{from{transform:rotate(-2.5deg)}to{transform:rotate(2.5deg)}}
 @keyframes heartFloat{0%{opacity:0;transform:translateY(8px) scale(.7)}
 30%,70%{opacity:1;transform:translateY(-4px) scale(1.1)}
 100%{opacity:0;transform:translateY(-18px) scale(.8)}}
-@media(max-width:640px){.royal{width:42px;height:42px}
-#royalWalk{bottom:6px;height:62px}#royalHeart{bottom:48px;font-size:18px}
-.act-walk #royalKing{animation-name:kingWalkMeet}
-@keyframes kingWalkMeet{0%{left:-60px}38%,54%{left:calc(50% - 48px)}
+/* Home road-divider strip: vehicle drives across ONCE when scrolled into view */
+.road-strip{position:relative;height:88px;margin:0 0 1.6rem;overflow:hidden;
+border-top:1px solid var(--border);border-bottom:1px solid var(--border);
+background:linear-gradient(180deg,transparent 62%,rgba(212,167,44,.08) 62%)}
+.road-strip::after{content:"";position:absolute;left:0;right:0;bottom:16px;
+border-top:3px dashed rgba(212,167,44,.55)}
+.road-strip img{position:absolute;bottom:4px;left:-260px;height:76px;width:auto;
+max-width:230px;object-fit:contain;pointer-events:none;
+filter:drop-shadow(0 4px 8px rgba(0,0,0,.45))}
+.road-strip.drive img{animation:roadDrive 7.5s linear forwards}
+@keyframes roadDrive{from{left:-260px}to{left:calc(100% + 20px)}}
+/* Guestbook (HTML Comment Box) theme fit */
+#HCB_comment_box{color:var(--text)}
+#HCB_comment_box textarea,#HCB_comment_box input[type="text"]{
+background:var(--card);color:var(--text);border:1px solid var(--border);
+border-radius:8px;padding:.45rem .6rem;font-family:inherit}
+#HCB_comment_box a{color:var(--gold2)}
+@media(max-width:640px){.royal{height:74px}
+#royalWalk{bottom:10px;height:82px}#royalHeart{bottom:66px;font-size:18px}
+.bubble{bottom:70px}.road-strip{height:76px}.road-strip img{height:64px;max-width:190px}
+@keyframes kingWalkMeet{0%{left:-70px}38%,54%{left:calc(50% - 72px)}
 90%,100%{left:calc(100% + 10px)}}
-@keyframes queenWalkMeet{0%{left:calc(100% + 10px)}38%,54%{left:calc(50% + 6px)}
-90%,100%{left:calc(100% + 62px)}}
-.act-bubbles #royalKing,.act-hands #royalKing{left:calc(50% - 48px)}}
-@media(prefers-reduced-motion:reduce){#sakura,#royalWalk{display:none}}
+@keyframes queenWalkMeet{0%{left:calc(100% + 10px)}38%,54%{left:calc(50% + 2px)}
+90%,100%{left:calc(100% + 76px)}}
+.act-bubbles #royalKing,.act-hands #royalKing{left:calc(50% - 72px)}
+.act-bubbles #royalQueen,.act-hands #royalQueen{left:calc(50% + 2px)}}
+@media(prefers-reduced-motion:reduce){#sakura,#royalWalk,.road-strip{display:none}
+#themeSun,#themeMoon{animation:none}}
 """
 
 ALLOWED_TAGS = {"p", "br", "a", "strong", "b", "em", "i", "ul", "ol", "li", "blockquote"}
@@ -852,13 +874,16 @@ if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)
 <header><div class="bar">
 <a class="brand" href="{root}index.html">ChanaUnleashed</a>
 <nav aria-label="Main">
-<a href="{root}index.html">Podcasts &amp; Topics</a>
+<a href="{root}index.html">Podcasts</a>
 <a href="{root}health-picks.html">Health Picks</a>
-<a href="{root}topics.html">Topics</a>
+<a href="{root}topics.html"># Hashtags</a>
 <a href="{root}music.html">Music</a>
-<a href="{root}about.html">About</a>
+<a href="{root}about.html">About Me</a>
+<a href="{root}guestbook.html">Guestbook</a>
 <a href="{LINKTREE}" target="_blank" rel="noopener">All Links</a>
-<button id="themeToggle" type="button" aria-label="Switch to light theme" title="Dark / light theme">&#9728;</button>
+<span class="theme-switch" role="group" aria-label="Theme">
+<button id="themeSun" type="button" aria-label="Light theme" title="Light theme">&#9728;&#65039;</button>
+<button id="themeMoon" type="button" aria-label="Dark theme" title="Dark theme">&#127769;</button></span>
 </nav></div></header>
 <main>
 {body}
@@ -868,47 +893,59 @@ if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)
 <p>{html.escape(DISCLOSURE)}</p>
 <p>&copy; {datetime.now(timezone.utc).year} ChanaUnleashed &middot; Podcasts for outwork the algorithm! &middot;
 <a href="{LINKTREE}" target="_blank" rel="noopener">linktr.ee/chanaunleashed</a></p>
-<p>Say hello to ChanaUnleashed: <a href="{LINKTREE}" target="_blank" rel="noopener">all our socials in one place</a> — tell us your country and your favourite episode.</p>
+<p>Say hello in our <a href="{root}guestbook.html">Guestbook</a> — no email needed, tell us your country and your favourite episode.</p>
 </footer>
 <button id="toTop" type="button" aria-label="Back to top">&uarr; Top</button>
 <script>(function(){{var b=document.getElementById("toTop");function t(){{b.style.display=(window.scrollY>600)?"block":"none"}}window.addEventListener("scroll",t,{{passive:true}});t();b.addEventListener("click",function(){{window.scrollTo({{top:0,behavior:"smooth"}})}})}})();</script>
 <canvas id="sakura" aria-hidden="true"></canvas>
 <div id="royalWalk" class="act-walk" aria-hidden="true">
-<svg id="royalBike" viewBox="0 0 118 44" aria-hidden="true">
-<g fill="none" stroke="#8a6208" stroke-width="2.5">
-<circle class="wheel" cx="24" cy="32" r="11"/><circle class="wheel" cx="94" cy="32" r="11"/>
-<path d="M24 32 L48 14 L78 14 L94 32 L58 32 L48 14 M78 14 L70 32 M42 11 L54 11 M74 10 L84 10"/>
-</g><g stroke="#8a6208" stroke-width="1.4">
-<path class="wheel" d="M24 21 L24 43 M13 32 L35 32"/><path class="wheel" d="M94 21 L94 43 M83 32 L105 32"/>
-</g></svg>
-<div class="royal" id="royalKing"><img src="{root}king-gold.jpg" alt="" loading="lazy"></div>
-<div class="royal" id="royalQueen"><img src="{root}queen.jpg" alt="" loading="lazy"></div>
+<div class="royal" id="royalKing"><img id="royalKingImg" src="{root}king-full-1.webp" alt="" loading="lazy"></div>
+<div class="royal" id="royalQueen"><img src="{root}queen-full.webp" alt="" loading="lazy"></div>
 <div id="royalHeart">&#10084;</div>
 <span class="bubble b1"></span><span class="bubble b2"></span><span class="bubble b3"></span>
 <span class="bubble b4"></span><span class="bubble b5"></span>
 </div>
 <script>
 (function(){{
-var btn=document.getElementById("themeToggle");
+var sun=document.getElementById("themeSun"),moon=document.getElementById("themeMoon");
 function paint(){{var light=document.documentElement.getAttribute("data-theme")==="light";
-btn.innerHTML=light?"&#9790;":"&#9728;";
-btn.setAttribute("aria-label",light?"Switch to dark theme":"Switch to light theme");}}
+sun.classList.toggle("active",light);moon.classList.toggle("active",!light);
+sun.setAttribute("aria-pressed",light?"true":"false");
+moon.setAttribute("aria-pressed",light?"false":"true");}}
+function setTheme(t){{document.documentElement.setAttribute("data-theme",t);
+try{{localStorage.setItem("cu-theme",t);}}catch(e){{}}paint();}}
 paint();
-btn.addEventListener("click",function(){{
-var light=document.documentElement.getAttribute("data-theme")==="light";
-var next=light?"dark":"light";
-document.documentElement.setAttribute("data-theme",next);
-try{{localStorage.setItem("cu-theme",next);}}catch(e){{}}
-paint();}});
+sun.addEventListener("click",function(){{setTheme("light");}});
+moon.addEventListener("click",function(){{setTheme("dark");}});
 }})();
 (function(){{
 var box=document.getElementById("royalWalk");
-var acts=["act-walk","act-cycle","act-bubbles","act-hands"];
+var kingImg=document.getElementById("royalKingImg");
+var outfits=["king-full-1.webp","king-full-2.webp","king-full-3.webp","king-full-4.webp"];
+var root=kingImg.getAttribute("src").replace(/king-full-1[.]webp$/,"");
+var acts=["act-walk","act-bubbles","act-hands"];
 var i=Math.floor(Math.random()*acts.length);
-function set(){{box.className=acts[i%acts.length];}}
+function set(){{box.className=acts[i%acts.length];
+kingImg.src=root+outfits[Math.floor(Math.random()*outfits.length)];}}
 set();
-if(!window.matchMedia("(prefers-reduced-motion: reduce)").matches){{
-setInterval(function(){{i++;set();}},24000);}}
+var reduced=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+if(!reduced){{setInterval(function(){{var n;do{{n=Math.floor(Math.random()*acts.length);}}while(n===i%acts.length);i=n;set();}},24000);}}
+var footer=document.querySelector("footer");
+if(footer&&"IntersectionObserver" in window){{
+new IntersectionObserver(function(es){{es.forEach(function(e){{
+box.classList.toggle("near-footer",e.isIntersecting);}});}},
+{{rootMargin:"0px 0px -40px 0px"}}).observe(footer);}}
+var strip=document.getElementById("roadStrip");
+if(strip){{
+var veh=document.getElementById("roadVehicle");
+veh.src=(Math.random()<0.5?"king-queen-bike.webp":"king-queen-car.webp");
+if(reduced){{strip.style.display="none";}}
+else if("IntersectionObserver" in window){{
+var io=new IntersectionObserver(function(es){{es.forEach(function(e){{
+if(e.isIntersecting){{strip.classList.add("drive");io.disconnect();}}}});}},
+{{threshold:0.4}});
+io.observe(strip);}}
+else{{strip.classList.add("drive");}}}}
 }})();
 (function(){{
 if(window.matchMedia("(prefers-reduced-motion: reduce)").matches)return;
@@ -1119,6 +1156,10 @@ def build():
         shutil.copyfile(KING_GOLD_SRC, OUT / "king-gold.jpg")
     if QUEEN_SRC.exists():
         shutil.copyfile(QUEEN_SRC, OUT / "queen.jpg")
+    for _img in ROYAL_IMGS:
+        _src = Path(__file__).parent / _img
+        if _src.exists():
+            shutil.copyfile(_src, OUT / _img)
 
     sitemap = ["", "music.html", "about.html"]
     show_cards = []
@@ -1468,6 +1509,7 @@ or read <a href="about.html">more about ChanaUnleashed</a>.</p>
 <a class="mood-chip" href="shows/someone-to-talk-to/index.html">&#128153; sad</a>
 <a class="mood-chip" href="shows/money-in-one-minute/index.html">&#128522; happy</a>
 </nav>
+<div class="road-strip" id="roadStrip" aria-hidden="true"><img id="roadVehicle" src="king-queen-bike.webp" alt="" loading="lazy"></div>
 {wonder_html}
 {top_actions()}
 {share_row(f"{SITE_URL}/", "ChanaUnleashed — Podcasts for outwork the algorithm!", "Share ChanaUnleashed")}
@@ -1568,7 +1610,7 @@ for study, calm evenings and sleep. New releases are announced on our social pag
     )
 
     about_body = f"""
-<h1>About ChanaUnleashed</h1>
+<h1>About Me</h1>
 <div class="notes">
 <p>ChanaUnleashed is a podcaster, entrepreneur and creator based in Tokyo, Japan.
 He makes podcasts for your day and your night: honest, friendly shows you can
@@ -1616,7 +1658,7 @@ you are here.</p>
 {SHARE_SCRIPT}
 """
     (OUT / "about.html").write_text(
-        shell("About", "Podcaster, entrepreneur and creator covering health, sleep, mystery, psychology, wonders, money and Buddhism.",
+        shell("About Me", "Podcaster, entrepreneur and creator covering health, sleep, mystery, psychology, wonders, money and Buddhism.",
               "about.html", about_body),
         encoding="utf-8",
     )
@@ -1701,6 +1743,35 @@ teach about, in one place. {len(pick_cards)} picks.</p>
         shell("Topics", "Browse all ChanaUnleashed podcast episodes by topic.",
               "topics.html", topics_body), encoding="utf-8")
     sitemap.append("topics.html")
+
+    # Guestbook: HTML Comment Box — anyone can post, no email, anonymous
+    # default. Moderation (delete/approve spam weekly) needs Chanaka's own
+    # code: he signs in with Google at htmlcommentbox.com BEFORE copying
+    # the code, then that code replaces the generic embed below.
+    guestbook_body = f"""
+<h1>Guestbook</h1>
+<p class="subtitle">Say hello — no email needed, name optional.
+Tell us your country and your favourite episode. Kind words only, please;
+spam is cleaned every week.</p>
+<div id="HCB_comment_box">Guestbook is loading&hellip;</div>
+<script>
+hcb_user = {{PAGE: "{SITE_URL}/guestbook.html",
+comments_header: "Guestbook",
+name_label: "Name (optional)",
+content_label: "Say hello..."}};
+(function(){{var s=document.createElement("script");
+s.setAttribute("type","text/javascript");
+s.setAttribute("src","https://www.htmlcommentbox.com/jread?page="+
+encodeURIComponent(hcb_user.PAGE)+"&opts=16798&num=20");
+document.getElementsByTagName("head")[0].appendChild(s);}})();
+</script>
+{share_row(f"{SITE_URL}/guestbook.html", "Guestbook — ChanaUnleashed", "Share this page")}
+{SHARE_SCRIPT}
+"""
+    (OUT / "guestbook.html").write_text(
+        shell("Guestbook", "Say hello to ChanaUnleashed — no email needed, name optional.",
+              "guestbook.html", guestbook_body), encoding="utf-8")
+    sitemap.append("guestbook.html")
 
     # Combined RSS feed, latest 50 across all shows
     feed_items = []
