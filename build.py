@@ -67,6 +67,13 @@ SPOTIFY_IDS = {
 # by normalised title at build time for the lazy YouTube player. Shows
 # without a known playlist ID fall back to the channel button.
 YOUTUBE_CHANNEL = "https://www.youtube.com/@ChanaUnleashed"
+# Permanent cache of known episode->video matches, repo root. Playlist
+# RSS only returns ~15 newest videos, so without this older episodes
+# lose their player. Build merges cache + fresh full fetch; the cache
+# never loses IDs, and if every fetch fails the cache still gives
+# players. GitHub Actions cannot commit the cache back, so the seeded
+# file must stay complete and each build also tries a full fetch.
+YOUTUBE_CACHE = Path(__file__).parent / "youtube-ids.json"
 YOUTUBE_PLAYLISTS = {
     "fat-loss-healthy-food-and-fasting": "PLFfVxeZKe4KM",
     "bedtime-stories": "PLU7dNkqEG-I0",
@@ -209,14 +216,67 @@ def normalize_title(text):
     return re.sub(r"\s+", " ", text).strip()
 
 
-def fetch_youtube_videos(playlist_id):
-    """{normalised_title: video_id} for a YouTube playlist.
+YT_UA = {"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
+         "(KHTML, like Gecko) Chrome/120.0 Safari/537.36",
+         "Accept-Language": "en-US", "Cookie": "CONSENT=YES+1"}
 
-    First tries the playlist RSS feed; if that fails or is empty, falls
-    back to parsing video ids/titles from the public playlist page.
-    Returns {} on any failure so the build never breaks."""
+
+def _yt_collect(obj, videos, tokens):
+    """Walk parsed YouTube JSON: collect {normalised_title: video_id}
+    from lockupViewModel / playlistVideoRenderer items and any
+    continuation tokens for the next playlist page."""
+    if isinstance(obj, dict):
+        lv = obj.get("lockupViewModel")
+        if isinstance(lv, dict) and lv.get("contentId"):
+            title = _yt_find_title(lv)
+            if title:
+                videos.setdefault(normalize_title(title), lv["contentId"])
+        pvr = obj.get("playlistVideoRenderer")
+        if isinstance(pvr, dict) and pvr.get("videoId"):
+            t = pvr.get("title") or {}
+            title = t.get("simpleText") or "".join(
+                r.get("text", "") for r in t.get("runs", []))
+            if title:
+                videos.setdefault(normalize_title(title), pvr["videoId"])
+        cc = obj.get("continuationCommand")
+        if isinstance(cc, dict) and cc.get("token"):
+            tokens.append(cc["token"])
+        for v in obj.values():
+            _yt_collect(v, videos, tokens)
+    elif isinstance(obj, list):
+        for v in obj:
+            _yt_collect(v, videos, tokens)
+
+
+def _yt_find_title(obj):
+    if isinstance(obj, dict):
+        t = obj.get("title")
+        if isinstance(t, dict) and t.get("content"):
+            return t["content"]
+        for v in obj.values():
+            found = _yt_find_title(v)
+            if found:
+                return found
+    elif isinstance(obj, list):
+        for v in obj:
+            found = _yt_find_title(v)
+            if found:
+                return found
+    return ""
+
+
+def fetch_youtube_videos(playlist_id):
+    """{normalised_title: video_id} for a YouTube playlist, FULL list.
+
+    Merges three sources (never returns early on the small one):
+    1) playlist RSS (only ~15 newest, but fast/fresh),
+    2) public playlist page ytInitialData (all videos on first page),
+    3) Innertube continuation pages until no new videos appear
+       (playlists longer than one page, future-proof).
+    Returns whatever was found; {} only if everything failed."""
+    from urllib.parse import unquote
     videos = {}
-    # 1) Playlist RSS
+    # 1) Playlist RSS (newest ~15)
     try:
         url = f"https://www.youtube.com/feeds/videos.xml?playlist_id={playlist_id}"
         req = urllib.request.Request(url, headers=BROWSER_UA)
@@ -231,37 +291,109 @@ def fetch_youtube_videos(playlist_id):
                 videos.setdefault(normalize_title(title), vid)
     except Exception as exc:
         print(f"WARNING YouTube playlist RSS failed {playlist_id}: {exc}")
-    if videos:
-        return videos
-    # 2) Playlist page fallback (ytInitialData playlistVideoRenderer items)
+    # 2) Playlist page, full first page + continuation pagination
     try:
         url = f"https://www.youtube.com/playlist?list={playlist_id}&hl=en&gl=US"
-        headers = dict(BROWSER_UA)
-        headers["Accept-Language"] = "en-US"
-        headers["Cookie"] = "CONSENT=YES+1"
-        req = urllib.request.Request(url, headers=headers)
-        with urllib.request.urlopen(req, timeout=20) as resp:
+        req = urllib.request.Request(url, headers=YT_UA)
+        with urllib.request.urlopen(req, timeout=25) as resp:
             page = resp.read().decode("utf-8", "ignore")
-        pairs = re.findall(
-            r'"playlistVideoRenderer":\{"videoId":"([A-Za-z0-9_-]{6,})"'
-            r'.*?"title":\{"runs":\[\{"text":"((?:[^"\\]|\\.)*)"', page)
-        # Current playlist pages use lockupViewModel items instead.
-        for chunk in page.split('"lockupViewModel"')[1:]:
-            vid_m = re.search(r'"contentId":"([A-Za-z0-9_-]{6,})"', chunk)
-            title_m = re.search(r'"title":\{"content":"((?:[^"\\]|\\.)*)"', chunk)
-            if vid_m and title_m:
-                pairs.append((vid_m.group(1), title_m.group(1)))
-        for vid, raw_title in pairs:
+        tokens = []
+        idx = page.find("ytInitialData")
+        brace = page.find("{", idx) if idx >= 0 else -1
+        if brace >= 0:
             try:
-                title = json.loads(f'"{raw_title}"')
-            except Exception:
-                title = raw_title
-            if vid and title:
-                videos.setdefault(normalize_title(title), vid)
+                data, _ = json.JSONDecoder().raw_decode(page[brace:])
+                _yt_collect(data, videos, tokens)
+            except Exception as exc:
+                print(f"WARNING YouTube ytInitialData parse {playlist_id}: {exc}")
+        if not videos:  # regex fallback if JSON shape ever changes
+            pairs = re.findall(
+                r'"playlistVideoRenderer":\{"videoId":"([A-Za-z0-9_-]{6,})"'
+                r'.*?"title":\{"runs":\[\{"text":"((?:[^"\\]|\\.)*)"', page)
+            for chunk in page.split('"lockupViewModel"')[1:]:
+                vid_m = re.search(r'"contentId":"([A-Za-z0-9_-]{6,})"', chunk)
+                title_m = re.search(
+                    r'"title":\{"content":"((?:[^"\\]|\\.)*)"', chunk)
+                if vid_m and title_m:
+                    pairs.append((vid_m.group(1), title_m.group(1)))
+            for vid, raw_title in pairs:
+                try:
+                    title = json.loads(f'"{raw_title}"')
+                except Exception:
+                    title = raw_title
+                if vid and title:
+                    videos.setdefault(normalize_title(title), vid)
+        # 3) Continuation pages (only adds videos; stops when a page
+        # brings nothing new, a token repeats, or after 12 pages)
+        key_m = re.search(r'"INNERTUBE_API_KEY":"([^"]+)"', page)
+        ver_m = re.search(r'"INNERTUBE_CLIENT_VERSION":"([^"]+)"', page)
+        if key_m and ver_m:
+            seen_tokens = set()
+            queue = list(tokens)
+            for _ in range(12):
+                token = next((t for t in queue if t not in seen_tokens), "")
+                if not token:
+                    break
+                seen_tokens.add(token)
+                before = len(videos)
+                body = json.dumps({
+                    "context": {"client": {
+                        "clientName": "WEB",
+                        "clientVersion": ver_m.group(1),
+                        "hl": "en", "gl": "US"}},
+                    "continuation": unquote(token)}).encode("utf-8")
+                req = urllib.request.Request(
+                    "https://www.youtube.com/youtubei/v1/browse?key="
+                    + key_m.group(1), data=body,
+                    headers={**YT_UA, "Content-Type": "application/json"})
+                try:
+                    with urllib.request.urlopen(req, timeout=25) as resp:
+                        payload = json.loads(resp.read().decode("utf-8", "ignore"))
+                except Exception as exc:
+                    print(f"WARNING YouTube continuation {playlist_id}: {exc}")
+                    break
+                new_tokens = []
+                _yt_collect(payload, videos, new_tokens)
+                queue.extend(new_tokens)
+                if len(videos) == before:
+                    break
     except Exception as exc:
         print(f"WARNING YouTube playlist page failed {playlist_id}: {exc}")
     return videos
 
+
+def load_youtube_cache():
+    """{show_slug: {normalised_title: video_id}} from youtube-ids.json.
+    Bad/missing file -> {} so the build never breaks."""
+    try:
+        data = json.loads(YOUTUBE_CACHE.read_text(encoding="utf-8"))
+    except Exception:
+        return {}
+    if not isinstance(data, dict):
+        return {}
+    cache = {}
+    for slug, mapping in data.items():
+        if isinstance(mapping, dict):
+            cache[slug] = {
+                normalize_title(t): v for t, v in mapping.items()
+                if isinstance(v, str) and re.fullmatch(r"[A-Za-z0-9_-]{6,}", v)
+                and normalize_title(t)}
+    return cache
+
+
+def match_youtube_id(ep_title, yt_videos):
+    """Exact normalised-title match first; then a careful unique
+    near-match (YouTube title = episode title + extra words, or the
+    reverse) so a suffix difference never costs the player. Ambiguous
+    near-matches are refused: wrong player is worse than none."""
+    key = normalize_title(ep_title)
+    if key in yt_videos:
+        return yt_videos[key]
+    if len(key) < 12:
+        return ""
+    near = [vid for t, vid in yt_videos.items()
+            if t.startswith(key + " ") or key.startswith(t + " ")]
+    return near[0] if len(near) == 1 else ""
 
 HASHTAG_RE = re.compile(r"(?<![\w/&#])#[A-Za-z][A-Za-z0-9_]*")
 
@@ -385,6 +517,156 @@ def share_row(page_url, share_title, button_label, extra_class=""):
 <button type="button" class="share-copy share-copylink" data-copy="{url_attr}">Copy link</button>
 </div>"""
 
+
+def fav_btn(ep, href, hero=False):
+    """Heart favorite button. Data carries everything the visitor-side
+    script needs to save/render the favorite from localStorage."""
+    label = "&#9825; Favorite" if hero else "&#9825;"
+    cls = "fav-btn fav-hero" if hero else "fav-btn"
+    return (
+        f'<button type="button" class="{cls}" data-fav '
+        f'data-key="{html.escape(ep.get("show_slug", "") + "/" + ep.get("slug", ""), quote=True)}" '
+        f'data-title="{html.escape(ep.get("title", ""), quote=True)}" '
+        f'data-show="{html.escape(ep.get("show_title", ""), quote=True)}" '
+        f'data-href="{html.escape(href, quote=True)}" '
+        f'data-cover="{html.escape(ep.get("cover", ""), quote=True)}" '
+        f'aria-pressed="false" aria-label="Save {html.escape(ep.get("title", ""), quote=True)} to favorites">'
+        f'{label}</button>'
+    )
+
+
+# Visitor-side Batch 2 features, one small script on every page:
+# favorites heart (localStorage), continue listening (position per
+# episode + home strip), sleep timer with fade-out on episode audio.
+# Everything is tap-only; nothing autoplays.
+BATCH2_SCRIPT = """<script>(function(){
+function load(k,d){try{var v=JSON.parse(localStorage.getItem(k));return v==null?d:v}catch(e){return d}}
+function save(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+function fmt(sec){sec=Math.max(0,Math.floor(sec||0));var m=Math.floor(sec/60),s=sec%60;
+return m+":"+(s<10?"0":"")+s}
+/* ---- Favorites ---- */
+var FAV="cu-favorites";
+function favs(){return load(FAV,{})}
+function paintFavs(){var f=favs();
+document.querySelectorAll("[data-fav]").forEach(function(b){
+var on=!!f[b.getAttribute("data-key")];
+b.setAttribute("aria-pressed",on?"true":"false");
+if(b.classList.contains("fav-hero"))b.innerHTML=on?"&#10084; Favorited":"&#9825; Favorite";
+else b.innerHTML=on?"&#10084;":"&#9825;";});}
+function favCard(item){
+var wrap=document.createElement("div");wrap.className="card ep-card";
+var a=document.createElement("a");a.className="card-link";a.href=item.href;
+if(item.cover){var img=document.createElement("img");img.className="cover";
+img.src=item.cover;img.alt=item.title+" cover art";img.loading="lazy";a.appendChild(img)}
+var t=document.createElement("span");t.className="card-title";t.textContent=item.title;a.appendChild(t);
+var m=document.createElement("span");m.className="card-meta";m.textContent=item.show;a.appendChild(m);
+wrap.appendChild(a);
+var b=document.createElement("button");b.type="button";b.className="fav-btn";
+b.setAttribute("data-fav","");b.setAttribute("data-key",item.key);
+b.setAttribute("data-title",item.title);b.setAttribute("data-show",item.show);
+b.setAttribute("data-href",item.href);b.setAttribute("data-cover",item.cover||"");
+b.setAttribute("aria-label","Remove "+item.title+" from favorites");
+wrap.appendChild(b);return wrap}
+function renderFavPage(){var grid=document.getElementById("favGrid");if(!grid)return;
+var items=Object.keys(favs()).map(function(k){return favs()[k]})
+.sort(function(a,b){return (b.ts||0)-(a.ts||0)});
+grid.innerHTML="";items.forEach(function(it){grid.appendChild(favCard(it))});
+var empty=document.getElementById("favEmpty");if(empty)empty.hidden=items.length>0;
+var clear=document.getElementById("favClear");if(clear)clear.hidden=items.length===0;
+paintFavs()}
+function renderFavStrip(){var strip=document.getElementById("favStrip");if(!strip)return;
+var items=Object.keys(favs()).map(function(k){return favs()[k]})
+.sort(function(a,b){return (b.ts||0)-(a.ts||0)}).slice(0,6);
+if(!items.length){strip.hidden=true;return}
+var row=strip.querySelector(".strip-row");row.innerHTML="";
+items.forEach(function(it){var a=document.createElement("a");
+a.className="btn btn-outline";a.href=it.href;a.textContent="\u2764 "+it.title;row.appendChild(a)});
+var all=document.createElement("a");all.className="btn";all.href="favorites.html";
+all.textContent="All favorites";row.appendChild(all);strip.hidden=false}
+document.addEventListener("click",function(e){
+var b=e.target.closest?e.target.closest("[data-fav]"):null;
+if(b){var f=favs(),key=b.getAttribute("data-key");
+if(f[key]){delete f[key]}else{
+var href=b.getAttribute("data-href")||"";
+try{href=new URL(href,window.location.href).pathname}catch(err){}
+f[key]={key:key,title:b.getAttribute("data-title")||"",
+show:b.getAttribute("data-show")||"",href:href,
+cover:b.getAttribute("data-cover")||"",ts:Date.now()}}
+save(FAV,f);paintFavs();renderFavPage();renderFavStrip();return}
+if(e.target.id==="favClear"){save(FAV,{});paintFavs();renderFavPage();renderFavStrip()}});
+paintFavs();renderFavPage();renderFavStrip();
+/* ---- Continue listening + sleep timer (episode audio) ---- */
+var POS="cu-positions",CONT="cu-continue";
+function renderContinue(){var strip=document.getElementById("continueStrip");if(!strip)return;
+var c=load(CONT,null);
+if(!c||!c.href||!(c.pos>5)){strip.hidden=true;return}
+strip.innerHTML="";
+var h=document.createElement("h2");h.textContent="\u25B6 Continue listening";strip.appendChild(h);
+var row=document.createElement("div");row.className="continue-now";
+if(c.cover){var img=document.createElement("img");img.src=c.cover;img.alt="";img.loading="lazy";row.appendChild(img)}
+var info=document.createElement("div");
+var t=document.createElement("div");t.className="card-title";t.textContent=c.title;info.appendChild(t);
+var m=document.createElement("div");m.className="card-meta";
+m.textContent=c.show+" \u00B7 stopped at "+fmt(c.pos);info.appendChild(m);row.appendChild(info);
+var go=document.createElement("a");go.className="continue-btn";go.href=c.href;
+go.textContent="\u25B6 Continue at "+fmt(c.pos);row.appendChild(go);
+var x=document.createElement("button");x.type="button";x.className="fav-clear";
+x.textContent="Dismiss";x.addEventListener("click",function(){
+try{localStorage.removeItem(CONT)}catch(e){}strip.hidden=true});
+row.appendChild(x);strip.appendChild(row);strip.hidden=false}
+renderContinue();
+var audio=document.querySelector("audio[data-ep-key]");
+if(audio){var key=audio.getAttribute("data-ep-key"),lastSave=0;
+function remember(){if(!audio.duration||audio.currentTime<5)return;
+var pos=load(POS,{});pos[key]=audio.currentTime;save(POS,pos);
+var href=audio.getAttribute("data-href")||"";
+try{href=new URL(href,window.location.href).pathname}catch(err){}
+save(CONT,{key:key,title:audio.getAttribute("data-title")||"",
+show:audio.getAttribute("data-show")||"",href:href,
+cover:audio.getAttribute("data-cover")||"",
+pos:audio.currentTime,dur:audio.duration,ts:Date.now()})}
+audio.addEventListener("loadedmetadata",function(){
+var pos=load(POS,{})[key];
+if(pos>5&&audio.duration&&pos<audio.duration-10){
+audio.currentTime=pos;
+var note=document.getElementById("resumeNote");
+if(note){note.textContent="Resumed where you stopped: "+fmt(pos);note.hidden=false}}});
+audio.addEventListener("timeupdate",function(){
+var now=Date.now();if(now-lastSave>5000){lastSave=now;remember()}});
+audio.addEventListener("pause",remember);
+audio.addEventListener("ended",function(){
+var pos=load(POS,{});delete pos[key];save(POS,pos);
+var c=load(CONT,null);if(c&&c.key===key){try{localStorage.removeItem(CONT)}catch(e){}}});
+/* Sleep timer: fade volume over the last 30s, then pause. */
+var sleepTimer=null,fadeTimer=null;
+var status=document.getElementById("sleepStatus");
+function clearSleep(){if(sleepTimer)clearTimeout(sleepTimer);
+if(fadeTimer)clearInterval(fadeTimer);sleepTimer=fadeTimer=null;
+audio.volume=1;
+document.querySelectorAll("[data-sleep]").forEach(function(b){
+b.setAttribute("aria-pressed",b.getAttribute("data-sleep")==="0"?"true":"false")})}
+document.querySelectorAll("[data-sleep]").forEach(function(b){
+b.addEventListener("click",function(){
+var mins=parseInt(b.getAttribute("data-sleep"),10)||0;
+clearSleep();
+document.querySelectorAll("[data-sleep]").forEach(function(x){
+x.setAttribute("aria-pressed",x===b?"true":"false")});
+if(!mins){if(status)status.textContent="Sleep timer off.";return}
+if(status)status.textContent="Sleep timer: pause in "+mins+" min, gentle fade at the end.";
+var totalMs=mins*60000,fadeMs=Math.min(30000,totalMs/2);
+sleepTimer=setTimeout(function(){
+var steps=30,step=0,startVol=audio.volume;
+fadeTimer=setInterval(function(){step++;
+audio.volume=Math.max(0,startVol*(1-step/steps));
+if(step>=steps){clearInterval(fadeTimer);fadeTimer=null;
+audio.pause();audio.volume=startVol;
+if(status)status.textContent="Sleep timer finished. Sleep well.";
+clearSleep()}},fadeMs/steps);
+},totalMs-fadeMs);
+});});
+}
+})();</script>"""
+
 CSS = """
 :root{--bg:#0d0b08;--card:#1a160f;--card2:#221c12;--text:#f5efe3;--muted:#c9b995;
 --gold:#d4a72c;--gold2:#f2c94c;--border:#3a2f1a}
@@ -393,7 +675,7 @@ body{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--
 color:var(--text);line-height:1.65}
 a{color:var(--gold2)}
 a:focus-visible{outline:3px solid var(--gold2);outline-offset:2px}
-@media(pointer:fine){body,a,button,label,select{cursor:url("data:image/webp;base64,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") 26 2,auto}
+@media(pointer:fine){body,a,button,label,select{cursor:url("data:image/webp;base64,UklGRg4LAABXRUJQVlA4TAELAAAvJIAHEDVRzv5/ceNow8zMjCdmZmbmLO+aLYpxxNJYGuGgWCMGMzOEmZnTyFwMLXwLkEoJ9OK7CpujO03FC0d1krvqyTlNuAfKAgCWEaysbWvQQRu3QZM0STF+tm1bx93r+zQbR+Nmm5KtbWsbSUXN3SPGWQ9pyt2rqC30NuI1hCz8QfpJn5gVScYwp5mZmRloQZJt2rbu5rVt28+2bdu2bdv8sm3btm37YI85cgKwUglcqiAOl8NT0/ZAlpb9oQBaBYtXsMLKMmK4HxOcFuf6smQg5CVWKm25VJGAVpUXywGooRvnC/di/6cCRJNl4pJWXUx+20H33E1QW2wdgAz3yWwoM863gryIBFaq6IPyuq8hleFwIUqLSECrgDbZXp6iHgzF/1oFQA5cr6ECAMQAd0uk4dW/DNaHEWBUlQHISCd0yptT+cWHI1Gmp/DBaJaMgwygVH2nmE8XWXOzAIwGAFQRzl6ejUUzSn4+J+0TIYGVOoAikim+7rMJacuMZcdnGW/PY3EZZsFKHYAErtcwgKor4iz5GGUACKTRkhFanfjuuO5TlmXUeDlCaOinoeD8whE0F+tApezGxhgRukd1S4eYs32IFg8rV4AS4tBcWhTjP0LSekvJx0Owtl5eiGhwUInTE8w9qZfKXfDHWlW5gvFC414XCfRJ5WmvZ7kCoAi/jPZO1TqfN7ZAEUC1HMAwICzpK15JLyU0HlaRwKXKLJjVEbPsQDbyI0IS78gr/HEkx/1k7ALbsm0LFflOZJtDCKBVSwDk7yerXflCvZWoKTa6z/y/BqBUfgfL6Xnn/tMR0aooVhAwYqhHk+9shm3EhWhJr6UdNrM6CnKxYpjjQ1OtbgCKI7EL2IWwWF17iEKMFWXJWGj3C2tpFIESCtK7zD+zGFp9KxTX4It0iseQf7uiNUeBtGY6Zg+/paLtseupm7QaLI1+lT/i7GH599FpORIydgnyxQannbsWWOu94X7bDAxwYvUaeS9K6KXTBRMq/58KKK3BPApP3QS1Ij7MksPjJroTcIrmqjFefoz1v+EU3nPDLPAhboh061II4KRBtLM60pPNpbOEtr856GL8wqzM9/KSJt4/EYTngWhndaLV6sin/d0fZ4M+7tMrfgOKf0tA6zqTJz8YeHkm0BzzI3pL8FuvWhcS0CqhAga7pfwhS0PjWRHDKvg3TfByEB42GggRdfM89LzVO43W+gPvpi+3BsuIS8krQdz0WhP9ON4gB+McHDUtEcVIHr+3+g++TSc75SpQG4JdgZYr/J0zLc3pPHp6UvZ9y24JK3MO2vtFmhOTNL4fO/qsfM226PtCqKolsjpuhXRdrr7tV5c9cqfr7/83mfWQQsfa3IbMwZcnqmG9KPv8g6GfE1kWPazh49Vf7Q5mlybLYeAIT98JtiJrr8MbAy5GtuGUyGRUPmOwE3QxPr7H9ejkrMVeOPJOCpGrqJlSXQqOsLs+IAV9/W4c9/AVR758p/0ev8TqX4lZETBJdu1s+0J9osxvFkplLo2DGpyxwNciaqfZGtQueK/gh8Y6B7V029o3ag0g2Pc35GAclhmYEfxLCRz0oeb5TQR7zYn7/m+9su9PZnxorCxyRoTt3RN1W4RGfw+xIR3d245+QbP/q/c55JVbMdWr2QNlugr7z7hS9xWqLAZEU4jk1MbdfzrpyH8tm9jnivgCCRwOnMjpb47gJKmjf82iXRog/+mWfWzf7H8zjDMuqXwwbrUv0/efSH527Z+Plot+e8SDySfyxZ4Aa0wRIaNqY3oq4fec/cQ3FBevOePZS6Lx0AilsnTVsNLRupKDR24+8pXLfnrYI/8+UGqStzgb6+2cHj8UpJRxAJ7ZNf1zcOfxLMD1er/q0+/1HZ0/5RnJvPRvNvCtb2Pyt6u2POfSX590y7HPDCX7piZtMoS3IkWc76HWGJx6ZXXqsWte8dTmVSl3bo5GaGKkF7HWxHgweO7U9Xu/cf5PT3jw7/tpz76KcQTbrqGnbmn4o/XSe7t/9L12MEMBtC7o+WC+uOq15p+WT0OmVCS5dkpQM+HswFXHLjt53x2aB7smxplCWoiwUE40xnBtfJpJ20HQd2K6NZjP5VEjiYAXMbFRYqTfqTt74YQ9N7vnxFdCPOMxNNvnVjGNeb76TU/15vEvsx+9Ogl4G8wmNXxX/133a8AJVdpbV7SwiMiln05p0JEIA28RwBSxgQK8LSpRUcrkoT7X40OnRxVElmBJbAEpecKQLPF2WhDSkra3jUKtuMcCfhPZjTmRl3X/5Wp/2vnVB94YAQKMqqvk+eYJwyBB8rCQlvCqDUGMCZRLWo73giMk+DIwmWMD3JfVMU+doBYzLywOOJsZR6lEmSXFkSEZoNQWe+jkq1D/cEMAejgLnHGNp9GZnBvGXDJNqnvwd+4mqMFp25P4mDM1ebTUwO4xm9EFcaV5esTkY+YF4/VMT86M55mRMsJ3XMu1Exfc8Ja2K2uxzpZvhFQoxFwmIEHKplpNrabfYGmsvQnpTEC7ShivioJfcLSODsSu/+DWyxW1ZqDssqJeBHxeioR1TgGeJTsoFxjRUsj5eCmIMtVjlHHt4NaVmqs6zDw0oqiCjYSrnN35Ckp4Lwd6mHsh6ZFSYWohIGKtc5/qijA1vkqOTxYBcWlU3Qv7+fnqmnROUydFuZR0TYCKm2xxHV07QhYbzkG2jBSMEigBU0qCFcjZhH69zdz1HCxFZ4Eo50IlkrBcD1PCKcPiTXZtcThXlyZ0M1PjTJYmvqN5+MrK2EuAURWOc8vRNGu/IHxOuSqL5qpU+4ywOQtbEiZF0RpJa2I6l7ql4tIhczPxyE0fuO2uLzxzw+tsvtOpIhEhDOVI2JkoixAF5eBjFDe8rqjmBtO1rOi7FKv2P2m98MlIrCn+1yrI3fRqM+7zh9165ll1FJ2x462pzBlm52+ltn9SyT7yjjS9Q4Q84QIy8vL62AmP/OXIF2508v3f2rpcoEJC1IHZXOprDHQmNf7T2/pXJHTWYTOY1hY20r3oUktsWz8+2866oSqBSxXc2TsbQQ2aT/X90zz1/KdFNbnAe4XbL21/q/PiBw3iMDdqbWFMxKEUUJmXrzp28HNX7H/xboc+8bct64VgFfrXr4Tggth2ovDEe4d2fNJzH/Zw3leDz51+6vPS2X8NQba+3nhsZwTkv/EsuFiU+LdD7zksFx391FMXPtIei4z1aSq/VeWVr+KiO+uXUU9iBtrhgTKMKg3VlYs4+enfQ/HcjXHugz9G/byPjjIIh+TRUxoRm7NoPV3EK5+3RfN9WkIDkbpQ5gOTt51//LskT7yhec+ORz9/ezoIMKrKqE/yofozwSeeXlI2omnnZj4LrZcpSAOb6FqHhFdi6eiYtIhYeWwtsK5SG6/e9dw1JzZdNmevA3rPhS0xWtnEBiMl0TalPNhBOUoZQi/ILrbBRacHDqWzX7/9EhgGogqindUhTtVJvGJaAiCiz2hRh9ONf4/7jW9Dwfw0ba13Bi16fcS5L45Y9mwihk86ffKEy6aPRHT6sF3CI27tPxK18omsY0/3l95z/Za8HI32m9zC+CC01L+yd+iXjtpv0weltfIxlc8rw6MgAKMBzIJZHd2TfFexyO6v8fmeag/rEMZajDP63KAeT+2143EfZsbwhTEa/MkA93szdXp/eCbvIYFZNwlAU5AnDQmcNCTwavP3C9D9U+72fNOnvd92MGDKiKHpiEbnmvVJvgWbbQnhok4Da6p1vAdv0ruyebY5VgEA") 18 1,auto}
 input,textarea{cursor:text}}
 .king-greeting{color:var(--gold2);font-weight:800;letter-spacing:.04em;margin-bottom:.4rem}
 .king-vision{color:var(--gold2);font-style:italic;font-weight:700;margin-top:.9rem}
@@ -777,6 +1059,117 @@ to{transform:rotate(6deg) translateX(9px)}}
 88%,100%{transform:translate(-9vw,calc(100vh - 192px))}}}
 @media(prefers-reduced-motion:reduce){#sakura,#royalWalk,.road-strip,#paraKing{display:none}
 #themeSun,#themeMoon{animation:none}}
+/* ===== ONE BUTTON SYSTEM (Chanaka rule Dec 30): every button same
+   shape, same tech. One shared shape/size/tap-target; only colours
+   differ per purpose. All option rows auto-arrange by browser width
+   (responsive grid, compact). Share-button pastel grid is the model.
+   YouTube red/yellow prominence re-asserted after the shared rules. */
+:root{--btn-radius:12px;--btn-min-h:44px;--btn-pad:.55rem .9rem}
+.btn,.share-big a,.share-big button,.mood-chip,nav.main-nav a,.social a,
+.sortbtn,.topic,.fav-btn,.sleep-btn,.radio-btn,.back,#toTop,
+.theme-switch button,.continue-btn,.fav-clear{
+border-radius:var(--btn-radius);min-height:var(--btn-min-h);
+display:inline-flex;align-items:center;justify-content:center;gap:.4rem;
+padding:var(--btn-pad);font-family:inherit;font-weight:800;font-size:.95rem;
+line-height:1.25;text-align:center;text-decoration:none;cursor:pointer;
+border:2px solid var(--border);transition:filter .15s,border-color .15s,background .15s}
+.btn:hover,.share-big a:hover,.share-big button:hover,.mood-chip:hover,
+nav.main-nav a:hover,.social a:hover,.sortbtn:hover,.topic:hover,
+.fav-btn:hover,.sleep-btn:hover,.radio-btn:hover,.back:hover{filter:brightness(1.07)}
+button:focus-visible,a:focus-visible{outline:3px solid var(--gold2);outline-offset:2px}
+/* Top nav: real pill buttons, easy clicking, wrap by width */
+.bar nav.main-nav{display:flex;flex-wrap:wrap;gap:.45rem;align-items:center;justify-content:flex-end}
+nav.main-nav a{margin-left:0;background:var(--card);color:var(--text);padding:.5rem .85rem}
+nav.main-nav a:hover{border-color:var(--gold);color:var(--gold2)}
+.theme-switch{margin-left:0}
+.theme-switch button{width:44px;height:44px;padding:0;font-size:1.05rem;background:var(--card)}
+/* Option rows: responsive equal grid, compact at every width */
+.share-big{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:.45rem}
+.share-big .share-main{grid-column:span 2}
+.share-compact{grid-template-columns:repeat(auto-fit,minmax(82px,1fr))}
+.actions,.watch-row,.ep-links{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:.45rem}
+.actions .btn,.watch-row .btn,.ep-links .btn{width:100%}
+.actions-top{display:grid;grid-template-columns:1fr 1fr;gap:.55rem}
+.actions-top .btn{width:100%}
+.social{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:.45rem;max-width:900px}
+.social a{width:100%}
+.mood-chips{display:grid;grid-template-columns:repeat(auto-fit,minmax(108px,1fr));gap:.45rem}
+.mood-chip{width:100%;color:#241c0e}
+.mood-tired{background:#e3defc;border-color:#b3a6e8}
+.mood-stressed{background:#d9f2df;border-color:#7fc98f}
+.mood-curious{background:#fdeeda;border-color:#f0bd85}
+.mood-sad{background:#dbeafe;border-color:#8db4ec}
+.mood-happy{background:#fdf3c4;border-color:#e3cf6b}
+.mood-chip.active{outline:3px solid var(--gold);outline-offset:1px}
+@media(max-width:640px){nav.main-nav a{padding:.45rem .65rem;font-size:.88rem}
+.actions-top .btn{font-size:1rem;padding:.8rem .35rem}
+.share-big{grid-template-columns:repeat(auto-fit,minmax(82px,1fr))}
+.share-big .share-main{grid-column:1/-1}
+.actions,.watch-row,.ep-links{grid-template-columns:repeat(auto-fit,minmax(138px,1fr))}
+.mood-chips{grid-template-columns:repeat(auto-fit,minmax(96px,1fr))}
+.bar nav.main-nav{justify-content:flex-start}}
+/* YouTube prominence kept: big, red/yellow, bold underlined label,
+   thick border, never colour-only */
+.btn-youtube{background:linear-gradient(180deg,#b30000,#7a0000);color:#ffe600;
+border:3px solid #ffe600;padding:.7rem 1rem;font-size:1.08rem;font-weight:900;
+text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:2px;
+box-shadow:0 8px 24px rgba(200,0,0,.45)}
+.btn-youtube:hover{background:linear-gradient(180deg,#990000,#660000);color:#ffe600}
+.actions-top .btn{font-size:1.15rem;padding:.95rem .6rem}
+.actions-top .btn-google{border:3px solid var(--gold)}
+.social a.social-youtube{background:linear-gradient(180deg,#b30000,#7a0000);color:#ffe600;
+border:3px solid #ffe600;font-size:1.05rem;font-weight:900;
+text-decoration:underline;text-underline-offset:4px}
+.social a.social-youtube:hover{background:linear-gradient(180deg,#990000,#660000);color:#ffe600}
+.btn-ytmusic{border:3px solid #ff4e45}
+.ep-links .btn-google{border:2px solid var(--gold)}
+/* Compact mood box: title + Choose same line, tight padding.
+   Mood radio player lives INSIDE this box. */
+.mood-picker{padding:.85rem 1rem .95rem;margin:0 0 1.2rem}
+.mood-picker h2{margin:0 0 .65rem;font-size:1.18rem;display:flex;flex-wrap:wrap;gap:.5rem;align-items:baseline}
+.mood-picker .mood-choose{color:var(--gold2);font-weight:800;font-size:1rem;margin:0}
+.mood-radio{margin-top:.8rem;background:var(--card2);border:1px solid var(--border);
+border-radius:14px;padding:.8rem}
+.mood-radio[hidden]{display:none}
+.mood-now{display:flex;gap:.8rem;align-items:center;margin-bottom:.6rem}
+.mood-now img{width:64px;height:64px;object-fit:cover;border-radius:10px;flex:0 0 auto}
+.mood-now .mood-title{font-weight:900;line-height:1.3}
+.mood-now .mood-show{color:var(--muted);font-size:.9rem}
+.mood-radio audio{width:100%;margin:.2rem 0 .6rem}
+.radio-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:.45rem}
+.radio-btn{background:#f7e7bd;border-color:#d9b95c;color:#5c4300;width:100%}
+.radio-open{background:var(--card);color:var(--gold2);border-color:var(--gold)}
+/* Favorites heart on tiles + episode page */
+.ep-card{position:relative}
+.card-link{display:flex;flex-direction:column;gap:.6rem;text-decoration:none;color:var(--text);flex:1}
+.fav-btn{background:#fde3ec;border-color:#e8a8c4;color:#8a2450}
+.ep-card .fav-btn{position:absolute;top:.55rem;right:.55rem;width:44px;height:44px;
+padding:0;font-size:1.25rem;z-index:3;box-shadow:0 3px 10px rgba(0,0,0,.35)}
+.fav-btn[aria-pressed="true"]{background:#e75480;border-color:#e75480;color:#fff}
+.fav-hero{margin:.2rem 0 .7rem}
+.fav-strip,.continue-strip{background:var(--card);border:1px solid var(--border);
+border-top:4px solid #e75480;border-radius:14px;padding:.85rem 1rem;margin:0 0 1.2rem}
+.continue-strip{border-top-color:var(--gold)}
+.fav-strip[hidden],.continue-strip[hidden]{display:none}
+.fav-strip h2,.continue-strip h2{margin:0 0 .6rem;font-size:1.1rem}
+.strip-row{display:flex;flex-wrap:wrap;gap:.45rem;align-items:center}
+.continue-now{display:flex;gap:.8rem;align-items:center;flex-wrap:wrap}
+.continue-now img{width:56px;height:56px;object-fit:cover;border-radius:10px}
+.continue-btn{background:var(--gold);border-color:var(--gold);color:#171106}
+.fav-clear{background:var(--card);color:var(--text)}
+/* Sleep timer + resume note on episode audio */
+.sleep-timer{display:flex;flex-wrap:wrap;gap:.45rem;align-items:center;margin:.4rem 0 0}
+.sleep-timer .sleep-label{font-weight:800;color:var(--gold2)}
+.sleep-btn{background:#e3defc;border-color:#b3a6e8;color:#352a6e;min-height:44px}
+.sleep-btn[aria-pressed="true"]{background:#6d5bd0;border-color:#6d5bd0;color:#fff}
+.sleep-status{color:var(--muted);font-size:.92rem}
+.resume-note{color:var(--gold2);font-weight:700;margin:.3rem 0 0}
+.back{background:var(--card);color:var(--text);margin-bottom:1.1rem}
+html[data-theme="light"] nav.main-nav a{color:var(--text)}
+html[data-theme="light"] .radio-open{color:#8a6208}
+@media(prefers-reduced-motion:reduce){.btn,.share-big a,.share-big button,
+.mood-chip,nav.main-nav a,.social a,.fav-btn,.sleep-btn,.radio-btn{transition:none}}
+
 """
 
 ALLOWED_TAGS = {"p", "br", "a", "strong", "b", "em", "i", "ul", "ol", "li", "blockquote"}
@@ -938,13 +1331,14 @@ if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)
 <body>
 <header><div class="bar">
 <a class="brand" href="{root}index.html">ChanaUnleashed</a>
-<nav aria-label="Main">
+<nav class="main-nav" aria-label="Main">
 <a href="{root}index.html">Podcasts</a>
 <a href="{root}health-picks.html">Health Picks</a>
 <a href="{root}topics.html"># Hashtags</a>
 <a href="{root}music.html">Music</a>
 <a href="{root}about.html">About Me</a>
 <a href="{root}guestbook.html">Guestbook</a>
+<a href="{root}favorites.html">&#10084; Favorites</a>
 <a href="{LINKTREE}" target="_blank" rel="noopener">More from ChanaUnleashed</a>
 <span class="theme-switch" role="group" aria-label="Theme">
 <button id="themeSun" type="button" aria-label="Light theme" title="Light theme">&#9728;&#65039;</button>
@@ -956,7 +1350,7 @@ if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)
 <footer>
 <nav class="social" aria-label="Social links">{''.join(f'<a class="social-youtube" href="{u}" target="_blank" rel="noopener">&#9654; {n}</a>' if n == "YouTube" else f'<a href="{u}" target="_blank" rel="noopener">{n}</a>' for n, u in SOCIALS)}</nav>
 <p>{html.escape(DISCLOSURE)}</p>
-<p>&copy; {datetime.now(timezone.utc).year} ChanaUnleashed &middot; Podcasts for outwork the algorithm! &middot;
+<p>&copy; 2007 - 2026 ChanaUnleashed &middot; Podcasts for outwork the algorithm! &middot;
 <a href="{LINKTREE}" target="_blank" rel="noopener">linktr.ee/chanaunleashed</a></p>
 <p>Say hello in our <a href="{root}guestbook.html">Guestbook</a> — no email needed, tell us your country and your favourite episode.</p>
 </footer>
@@ -1188,6 +1582,7 @@ if(document.hidden){{cancelAnimationFrame(raf);}}
 else{{last=0;raf=requestAnimationFrame(frame);}}}});
 }})();
 </script>
+{BATCH2_SCRIPT}
 <script data-goatcounter="https://chanaunleashed.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 </body>
 </html>
@@ -1322,10 +1717,12 @@ def ep_card(ep, href, show_title=False):
             for x in [ep.get("date_label", ""), ep.get("duration", "")] if x) + "</span>"
     search_text = html.escape(f'{ep["title"]} {ep["show_title"]}'.lower(), quote=True)
     return (
-        f'<a class="card ep-card{accent_class(ep.get("show_slug", ""))}" href="{href}" data-date="{html.escape(ep["date_iso"], quote=True)}" '
-        f'data-search="{search_text}">{cover_tag}'
+        f'<div class="card ep-card{accent_class(ep.get("show_slug", ""))}" data-date="{html.escape(ep["date_iso"], quote=True)}" '
+        f'data-search="{search_text}">'
+        f'<a class="card-link" href="{href}">{cover_tag}'
         f'<span class="card-title">{html.escape(ep["title"])}</span>'
         f'{badges}<span class="card-meta">{meta}</span></a>'
+        f'{fav_btn(ep, href)}</div>'
     )
 
 
@@ -1360,6 +1757,8 @@ def build():
     topics = {}
     report = {}
     youtube_report = {}
+    youtube_cache = load_youtube_cache()
+    youtube_merged = {slug: dict(m) for slug, m in youtube_cache.items()}
 
     for show in feeds:
         slug, title = show["slug"], show["title"]
@@ -1404,19 +1803,32 @@ def build():
         episodes.sort(key=lambda e: e["dt"] or datetime.min.replace(tzinfo=timezone.utc), reverse=True)
         report[slug] = {"episodes": len(episodes), "error": error}
         # Match episodes to YouTube videos by normalised title.
+        # Cache (youtube-ids.json) + fresh FULL playlist fetch merged:
+        # cache never loses IDs, fresh fetch adds new episodes, and if
+        # fetching fails the cache alone still gives every player.
         playlist_id = YOUTUBE_PLAYLISTS.get(slug, "")
-        yt_videos = fetch_youtube_videos(playlist_id) if playlist_id else {}
+        cached = youtube_cache.get(slug, {})
+        fresh = fetch_youtube_videos(playlist_id) if playlist_id else {}
+        yt_videos = dict(cached)
+        yt_videos.update(fresh)
+        youtube_merged[slug] = yt_videos
         matched = 0
+        unmatched = []
         for ep in episodes:
-            ep["youtube_id"] = yt_videos.get(normalize_title(ep["title"]), "")
+            ep["youtube_id"] = match_youtube_id(ep["title"], yt_videos)
             if ep["youtube_id"]:
                 matched += 1
+            else:
+                unmatched.append(ep["title"])
         youtube_report[slug] = {
             "playlist_id": playlist_id, "videos_found": len(yt_videos),
+            "cached": len(cached), "fresh": len(fresh),
             "matched": matched, "episodes": len(episodes),
+            "unmatched": unmatched,
         }
         print(f"YouTube match {slug}: {matched}/{len(episodes)} episodes "
-              f"({len(yt_videos)} playlist videos)")
+              f"({len(yt_videos)} videos: {len(cached)} cached + "
+              f"{len(fresh)} fresh) unmatched={unmatched}")
         for ep in episodes:
             for tag in re.findall(r"#([A-Za-z][A-Za-z0-9_]*)", ep["raw_desc"]):
                 topics.setdefault(tag, []).append(ep)
@@ -1437,15 +1849,34 @@ def build():
                 "url": f"shows/{slug}/{ep['slug']}.html",
                 "cover": ep["cover"], "date": ep["date_label"],
                 "accent": SHOW_ACCENTS.get(slug, ""),
+                "show_slug": slug, "slug": ep["slug"],
             })
 
         for idx, ep in enumerate(episodes):
             path = f"shows/{slug}/{ep['slug']}.html"
             sitemap.append(path)
             player = (
-                f'<audio controls preload="none" src="{html.escape(ep["audio"], quote=True)}"></audio>'
+                f'<audio controls preload="metadata" src="{html.escape(ep["audio"], quote=True)}" '
+                f'data-ep-key="{html.escape(slug + "/" + ep["slug"], quote=True)}" '
+                f'data-title="{html.escape(ep["title"], quote=True)}" '
+                f'data-show="{html.escape(title, quote=True)}" '
+                f'data-href="{html.escape(ep["slug"] + ".html", quote=True)}" '
+                f'data-cover="{html.escape(ep["cover"], quote=True)}"></audio>'
                 if ep["audio"] else ""
             )
+            sleep_controls = ""
+            if ep["audio"]:
+                sleep_controls = (
+                    '<div class="sleep-timer" role="group" aria-label="Sleep timer">'
+                    '<span class="sleep-label">&#127769; Sleep timer</span>'
+                    + "".join(
+                        f'<button type="button" class="sleep-btn" data-sleep="{m}" '
+                        f'aria-pressed="{"true" if m == 0 else "false"}">'
+                        f'{"Off" if m == 0 else str(m) + " min"}</button>'
+                        for m in (0, 10, 20, 30, 60))
+                    + '<span class="sleep-status" id="sleepStatus"></span></div>'
+                    '<p class="resume-note" id="resumeNote" hidden></p>'
+                )
             cover_tag = (
                 f'<img class="cover" src="{html.escape(ep["cover"], quote=True)}" '
                 f'alt="{html.escape(title, quote=True)} cover art" loading="lazy">'
@@ -1472,7 +1903,8 @@ def build():
             audio_section = ""
             if player:
                 audio_section = ('<section class="audio-bottom" aria-label="Listen to the episode">'
-                                 "<h2>Listen to the episode</h2>" + player + "</section>")
+                                 "<h2>Listen to the episode</h2>" + player
+                                 + sleep_controls + "</section>")
             meta_bits = " &middot; ".join(
                 b for b in [html.escape(ep["date_label"]), html.escape(ep["duration"])] if b
             )
@@ -1524,6 +1956,7 @@ def build():
 <h1>{html.escape(ep['title'])}</h1>
 <p class="subtitle">{html.escape(title)}{' &middot; ' + meta_bits if meta_bits else ''}</p>
 {ep_badges}
+{fav_btn(ep, ep['slug'] + '.html', hero=True)}
 {share_row_top}
 </div></div>
 {yt_section}
@@ -1621,6 +2054,17 @@ btn.textContent=newest?"Sort: Newest first":"Sort: Oldest first";
 <span class="card-meta">{html.escape(show['description'])}</span>
 <span class="card-meta">{len(episodes)} episodes</span></a>""")
 
+    try:
+        YOUTUBE_CACHE.write_text(
+            json.dumps({slug: dict(sorted(m.items()))
+                        for slug, m in sorted(youtube_merged.items())},
+                       indent=1, ensure_ascii=False) + "\n",
+            encoding="utf-8")
+        print(f"YouTube cache saved: "
+              f"{sum(len(m) for m in youtube_merged.values())} video IDs")
+    except OSError as exc:
+        print(f"WARNING YouTube cache not saved: {exc}")
+
     latest.sort(key=lambda e: e["dt"] or datetime.min.replace(tzinfo=timezone.utc), reverse=True)
     latest_cards = "".join(
         ep_card(ep, f'shows/{ep["show_slug"]}/{ep["slug"]}.html', show_title=True)
@@ -1651,7 +2095,7 @@ btn.textContent=newest?"Sort: Newest first":"Sort: Oldest first";
 {f_badges}
 <p class="subtitle">{html.escape(strip_hashtags_text(plain_text(f['raw_desc'], limit=220)))}</p>
 {watch_row(f['show_slug'], f['title'], f.get('youtube_id', ''), f_spotify)}
-<p><a class="btn" href="{f_href}">Open episode page</a></p>
+<p>{fav_btn(f, f_href, hero=True)} <a class="btn" href="{f_href}">Open episode page</a></p>
 </div></section>"""
     # Daily wonder: rotates by date through One Minute Wonder episodes
     # already in build data. Server renders today's (UTC) pick as fallback;
@@ -1683,6 +2127,88 @@ btn.textContent=newest?"Sort: Newest first":"Sort: Oldest first";
              "cover": e.get("cover", "")}
             for e in wonder_eps
         ], ensure_ascii=False).replace("</", "<\\/")
+
+    # Mood radio: tap a mood chip -> radio plays INSIDE the mood box,
+    # his own episode audio, one episode after another. Tap-only,
+    # never autoplay. Mapping (Chanaka Dec 30): tired=Bedtime+Someone,
+    # stressed=Mind+Buddhism, curious=Wonder+Night, sad=Someone+
+    # Buddhism, happy=Money+Health.
+    MOODS = [
+        ("tired", "&#128564; tired", ["bedtime-stories", "someone-to-talk-to"]),
+        ("stressed", "&#129496; stressed", ["mindunleashed", "buddhism-for-modern-life"]),
+        ("curious", "&#129300; curious", ["one-minute-wonder", "night-mysteries"]),
+        ("sad", "&#128153; sad", ["someone-to-talk-to", "buddhism-for-modern-life"]),
+        ("happy", "&#128522; happy", ["money-in-one-minute", "fat-loss-healthy-food-and-fasting"]),
+    ]
+    mood_queues = {}
+    for mood_key, _label, mood_shows in MOODS:
+        per_show = []
+        for ms in mood_shows:
+            eps = [e for e in latest if e["show_slug"] == ms and e.get("audio")]
+            per_show.append(eps)  # latest is newest-first
+        queue = []
+        for i in range(max((len(x) for x in per_show), default=0)):
+            for eps in per_show:
+                if i < len(eps):
+                    e = eps[i]
+                    queue.append({
+                        "title": e["title"], "show": e["show_title"],
+                        "audio": e["audio"], "cover": e.get("cover", ""),
+                        "href": f'shows/{e["show_slug"]}/{e["slug"]}.html',
+                    })
+        mood_queues[mood_key] = queue[:30]
+    mood_chips = "".join(
+        f'<button type="button" class="mood-chip mood-{k}" data-mood="{k}" '
+        f'aria-pressed="false">{label}</button>'
+        for k, label, _shows in MOODS)
+    mood_html = (
+        '<section class="mood-picker" aria-label="Pick a show by mood">'
+        '<h2>How you feel today? <span class="mood-choose">Choose &#128071;</span></h2>'
+        f'<div class="mood-chips" role="group" aria-label="Mood choices">{mood_chips}</div>'
+        '<div class="mood-radio" id="moodRadio" hidden>'
+        '<div class="mood-now"><img id="moodCover" src="" alt="" loading="lazy">'
+        '<div><div class="mood-title" id="moodTitle"></div>'
+        '<div class="mood-show" id="moodShow"></div></div></div>'
+        '<audio id="moodAudio" controls preload="none"></audio>'
+        '<div class="radio-row">'
+        '<button type="button" class="radio-btn" id="moodToggle">&#10073;&#10073; Pause</button>'
+        '<button type="button" class="radio-btn" id="moodNext">&#9197; Next episode</button>'
+        '<button type="button" class="radio-btn" id="moodStop">&#9209; Stop</button>'
+        '<a class="radio-btn radio-open" id="moodOpen" href="#">Open episode</a>'
+        '</div></div></section>'
+        '<script>(function(){'
+        'var queues=' + json.dumps(mood_queues, ensure_ascii=False).replace("</", "<\\/") + ';'
+        'var box=document.getElementById("moodRadio"),audio=document.getElementById("moodAudio"),'
+        'cover=document.getElementById("moodCover"),title=document.getElementById("moodTitle"),'
+        'show=document.getElementById("moodShow"),toggle=document.getElementById("moodToggle"),'
+        'open=document.getElementById("moodOpen"),queue=[],idx=0,mood="";'
+        'function paintChips(){document.querySelectorAll("[data-mood]").forEach(function(c){'
+        'var on=c.getAttribute("data-mood")===mood;'
+        'c.classList.toggle("active",on);c.setAttribute("aria-pressed",on?"true":"false")})}'
+        'function play(i){if(!queue.length)return;idx=((i%queue.length)+queue.length)%queue.length;'
+        'var ep=queue[idx];audio.src=ep.audio;cover.src=ep.cover||"";'
+        'cover.alt=ep.title+" cover art";title.textContent=ep.title;'
+        'show.textContent=ep.show+" \u00B7 "+(idx+1)+" / "+queue.length;'
+        'open.href=ep.href;box.hidden=false;'
+        'var pr=audio.play();if(pr&&pr.catch)pr.catch(function(){});paintToggle()}'
+        'function paintToggle(){toggle.innerHTML=audio.paused?'
+        '"&#9654; Play":"&#10073;&#10073; Pause"}'
+        'document.querySelectorAll("[data-mood]").forEach(function(c){'
+        'c.addEventListener("click",function(){'
+        'mood=c.getAttribute("data-mood");queue=queues[mood]||[];paintChips();play(0)})});'
+        'toggle.addEventListener("click",function(){'
+        'if(audio.paused){var pr=audio.play();if(pr&&pr.catch)pr.catch(function(){})}'
+        'else audio.pause();setTimeout(paintToggle,50)});'
+        'document.getElementById("moodNext").addEventListener("click",function(){play(idx+1)});'
+        'document.getElementById("moodStop").addEventListener("click",function(){'
+        'audio.pause();audio.removeAttribute("src");audio.load();'
+        'box.hidden=true;mood="";paintChips()});'
+        'audio.addEventListener("ended",function(){play(idx+1)});'
+        'audio.addEventListener("play",paintToggle);'
+        'audio.addEventListener("pause",paintToggle);'
+        '})();</script>'
+    )
+
     home_body = f"""
 <section class="home-hero" aria-label="ChanaUnleashed">
 <p class="king-greeting" id="kingGreeting">Welcome, friend &#128081;</p>
@@ -1696,17 +2222,10 @@ night — plus daily media and original lo-fi and ambient music. Start with any 
 or read <a href="about.html">more about ChanaUnleashed</a>.</p>
 <p class="king-vision">A living reference for how creativity works with technology — daily podcasts, music and art, built and updated automatically.</p>
 </section>
-<section class="mood-picker" aria-label="Pick a show by mood">
-<h2>How you feel today?</h2>
-<p class="mood-choose">Choose &#128071;</p>
-<nav class="mood-chips" aria-label="Mood choices">
-<a class="mood-chip" href="shows/bedtime-stories/index.html">&#128564; tired</a>
-<a class="mood-chip" href="shows/buddhism-for-modern-life/index.html">&#129496; stressed</a>
-<a class="mood-chip" href="shows/one-minute-wonder/index.html">&#129300; curious</a>
-<a class="mood-chip" href="shows/someone-to-talk-to/index.html">&#128153; sad</a>
-<a class="mood-chip" href="shows/money-in-one-minute/index.html">&#128522; happy</a>
-</nav>
-</section>
+{mood_html}
+<section class="continue-strip" id="continueStrip" aria-label="Continue listening" hidden></section>
+<section class="fav-strip" id="favStrip" aria-label="Your favorites" hidden>
+<h2>&#10084; Your favorites</h2><div class="strip-row"></div></section>
 <div class="road-strip" id="roadStrip" aria-hidden="true"><img id="roadVehicle" src="king-queen-bike.webp" alt="" loading="lazy"></div>
 {wonder_html}
 {top_actions()}
@@ -1756,12 +2275,23 @@ index=null;
 function load(){{if(index)return Promise.resolve(index);
 return fetch("search.json").then(function(r){{return r.json()}}).then(function(d){{index=d;return d}})}}
 function card(ep){{
-var a=document.createElement("a");a.className="card ep-card"+(ep.accent?" show-"+ep.accent:"");a.href=ep.url;
+var wrap=document.createElement("div");
+wrap.className="card ep-card"+(ep.accent?" show-"+ep.accent:"");
+var a=document.createElement("a");a.className="card-link";a.href=ep.url;
 if(ep.cover){{var img=document.createElement("img");img.className="cover";img.src=ep.cover;
 img.alt=ep.title+" cover art";img.loading="lazy";a.appendChild(img)}}
 var t=document.createElement("span");t.className="card-title";t.textContent=ep.title;a.appendChild(t);
 var m=document.createElement("span");m.className="card-meta";
-m.textContent=ep.show+(ep.date?" \\u00b7 "+ep.date:"");a.appendChild(m);return a}}
+m.textContent=ep.show+(ep.date?" \\u00b7 "+ep.date:"");a.appendChild(m);wrap.appendChild(a);
+var key=(ep.show_slug||"")+"/"+(ep.slug||""),on=false;
+try{{on=!!(JSON.parse(localStorage.getItem("cu-favorites")||"{{}}")[key])}}catch(e){{}}
+var b=document.createElement("button");b.type="button";b.className="fav-btn";
+b.setAttribute("data-fav","");b.setAttribute("data-key",key);
+b.setAttribute("data-title",ep.title);b.setAttribute("data-show",ep.show);
+b.setAttribute("data-href",ep.url);b.setAttribute("data-cover",ep.cover||"");
+b.setAttribute("aria-pressed",on?"true":"false");
+b.setAttribute("aria-label","Save "+ep.title+" to favorites");
+b.innerHTML=on?"&#10084;":"&#9825;";wrap.appendChild(b);return wrap}}
 input.addEventListener("input",function(){{
 var q=input.value.trim().toLowerCase();
 if(!q){{wrap.hidden=true;grid.innerHTML="";return}}
@@ -1861,6 +2391,30 @@ you are here.</p>
         encoding="utf-8",
     )
 
+
+
+    # Favorites page: visitor's heart-saved episodes from localStorage,
+    # rendered by BATCH2_SCRIPT. Nothing leaves the visitor's device.
+    favorites_body = (
+        "<h1>&#10084; Your Favorites</h1>"
+        '<p class="subtitle">Episodes you saved with the heart button. '
+        "They stay on your own device, ready whenever you come back.</p>"
+        '<p class="subtitle" id="favEmpty" hidden>No favorites yet. '
+        "Tap the heart on any episode and it will wait for you here.</p>"
+        '<div class="grid" id="favGrid"></div>'
+        '<p style="margin-top:1.75rem"><button type="button" class="fav-clear" '
+        'id="favClear" hidden>Clear all favorites</button> '
+        '<a class="btn" href="index.html">Browse podcasts</a></p>'
+        + share_row(f"{SITE_URL}/favorites.html",
+                    "My favorite ChanaUnleashed episodes", "Share ChanaUnleashed")
+        + SHARE_SCRIPT
+    )
+    (OUT / "favorites.html").write_text(
+        shell("Your Favorites",
+              "Your heart-saved ChanaUnleashed podcast episodes, kept on your device.",
+              "favorites.html", favorites_body),
+        encoding="utf-8")
+    sitemap.append("favorites.html")
 
     # Health Picks page: every affiliate product link from Health descriptions.
     # Each tile shows the product image on top (Amazon image pattern via
