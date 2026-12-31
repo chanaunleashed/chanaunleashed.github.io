@@ -1878,12 +1878,22 @@ padding:.5rem .25rem;font-size:.92rem}
    (or on later pages if the visitor already chose a language).
    Audio stays English; page text changes. Brand words protected. */
 .translate-panel{max-width:1100px;margin:.6rem auto 0;padding:.8rem;
-background:var(--card);border:2px solid var(--gold);border-radius:16px}
+background:var(--card);border:2px solid var(--gold);border-radius:16px;
+max-height:min(72vh,640px);overflow-y:auto}
 .translate-panel[hidden]{display:none}
-.translate-panel h2{margin:.1rem 0 .6rem;font-size:1.05rem}
-.translate-langs{display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:.45rem;max-height:min(52vh,430px);overflow-y:auto;padding:.15rem}
-.translate-lang{background:var(--card2);color:var(--text);width:100%}
+.translate-panel h2{margin:.1rem 0 .6rem;font-size:1.15rem;display:flex;align-items:center;gap:.55rem}
+.translate-head-icon{font-size:.95rem;color:var(--gold2);letter-spacing:.02em}
+.translate-head-icon sup{font-size:.62em}
+.translate-langs{display:grid;grid-template-columns:1fr 1fr;gap:.45rem;padding:.15rem}
+.translate-more{display:flex;align-items:center;justify-content:center;gap:.5rem;width:100%;min-height:52px;margin:.7rem 0 .2rem;padding:.55rem .75rem;border-radius:999px;border:2px solid var(--gold);background:linear-gradient(135deg,#fff7dd,#ffe9a8);color:#4a3500;font-size:1.15rem;font-weight:800;cursor:pointer}
+.translate-more:hover{filter:brightness(1.03)}
+.translate-extra[hidden]{display:none}
+.translate-extra{margin-top:.45rem}
+.translate-lang{background:var(--card2);color:var(--text);width:100%;justify-content:flex-start;text-align:left;gap:.6rem;padding:.55rem .75rem}
 .translate-lang:hover{border-color:var(--gold);color:var(--gold2)}
+.translate-flag{font-size:1.3rem;line-height:1;flex:0 0 auto}
+.translate-name{overflow-wrap:anywhere}
+@media(max-width:480px){.translate-lang{padding:.5rem .55rem;gap:.45rem;font-size:.94rem}.translate-flag{font-size:1.15rem}}
 .translate-note{margin:.6rem 0 0;font-size:.88rem;opacity:.85}
 #google_translate_element{display:none}
 /* Final placement (Chanaka Dec 31): toppest row, right of logo,
@@ -2038,34 +2048,53 @@ def unique_slug(title, guid, date_iso, used):
 # Google Translate element script loads LAZILY (never on first load for
 # English visitors). If the visitor already picked a language, the
 # googtrans cookie makes later pages load it so the choice persists.
-TRANSLATE_LANGS = [
-    ("en", "English (original)"), ("ja", "日本語 Japanese"),
-    ("hi", "हिन्दी Hindi"), ("bn", "বাংলা Bengali"),
-    ("ur", "اردو Urdu"), ("ne", "नेपाली Nepali"),
-    ("ml", "മലയാളം Malayalam"), ("te", "తెలుగు Telugu"),
-    ("kn", "ಕನ್ನಡ Kannada"), ("mr", "मराठी Marathi"),
-    ("pa", "ਪੰਜਾਬੀ Punjabi"), ("gu", "ગુજરાતી Gujarati"),
-    ("th", "ไทย Thai"), ("vi", "Tiếng Việt Vietnamese"),
-    ("id", "Bahasa Indonesia"), ("ms", "Bahasa Melayu Malay"),
-    ("tl", "Filipino Tagalog"), ("ko", "한국어 Korean"),
-    ("zh-CN", "中文 Chinese"), ("ar", "العربية Arabic"),
-    ("es", "Español Spanish"), ("pt", "Português Portuguese"),
-    ("fr", "Français French"), ("de", "Deutsch German"),
-    ("it", "Italiano Italian"), ("nl", "Nederlands Dutch"),
-    ("ru", "Русский Russian"), ("tr", "Türkçe Turkish"),
-    ("fa", "فارسی Persian"), ("si", "සිංහල Sinhala"),
-    ("ta", "தமிழ் Tamil"),
+# Global list (Chanaka Dec 31, 2026): no South Asia targeting;
+# world-large Hindi/Bengali/Urdu/Marathi kept; Sinhala + Tamil
+# bottom (home rule). Codes are Google Translate element codes
+# (Hebrew = iw, Filipino = tl, Chinese zh-CN / zh-TW).
+TRANSLATE_FIRST = [
+    ("en", "🇬🇧", "English (original)"), ("es", "🇪🇸", "Español"),
+    ("zh-CN", "🇨🇳", "简体中文"), ("hi", "🇮🇳", "हिन्दी"),
+    ("fr", "🇫🇷", "Français"), ("ar", "🇸🇦", "العربية"),
+    ("pt", "🇧🇷", "Português"), ("id", "🇮🇩", "Indonesia"),
+    ("bn", "🇧🇩", "বাংলা"), ("ru", "🇷🇺", "Русский"),
+    ("ur", "🇵🇰", "اردو"), ("de", "🇩🇪", "Deutsch"),
+    ("ja", "🇯🇵", "日本語"), ("vi", "🇻🇳", "Tiếng Việt"),
+    ("ko", "🇰🇷", "한국어"), ("it", "🇮🇹", "Italiano"),
+    ("tr", "🇹🇷", "Türkçe"), ("th", "🇹🇭", "ไทย"),
+    ("fa", "🇮🇷", "فارسی"), ("nl", "🇳🇱", "Nederlands"),
+    ("ms", "🇲🇾", "Bahasa Melayu"), ("iw", "🇮🇱", "עברית"),
 ]
+TRANSLATE_EXTRA = [
+    ("pl", "🇵🇱", "Polski"), ("zh-TW", "🇹🇼", "繁體中文"),
+    ("uk", "🇺🇦", "Українська"), ("sv", "🇸🇪", "Svenska"),
+    ("sw", "🇰🇪", "Kiswahili"), ("tl", "🇵🇭", "Filipino"),
+    ("yo", "🇳🇬", "Yorùbá"), ("ro", "🇷🇴", "Română"),
+    ("el", "🇬🇷", "Ελληνικά"), ("cs", "🇨🇿", "Čeština"),
+    ("hu", "🇭🇺", "Magyar"), ("mr", "🇮🇳", "मराठी"),
+    ("si", "🇱🇰", "සිංහල"), ("ta", "🇱🇰", "தமிழ்"),
+]
+TRANSLATE_LANGS = TRANSLATE_FIRST + TRANSLATE_EXTRA
+def _translate_buttons(langs):
+    return "".join(
+        f'<button type="button" class="translate-lang notranslate" '
+        f'translate="no" data-lang="{code}">'
+        f'<span class="translate-flag" aria-hidden="true">{flag}</span>'
+        f'<span class="translate-name">{name}</span></button>'
+        for code, flag, name in langs)
 TRANSLATE_HTML = (
     '<div id="translatePanel" class="translate-panel" role="region" '
     'aria-label="Translate this page" hidden>'
-    '<h2>&#127760; Translate this page</h2>'
-    '<div class="translate-langs">'
-    + "".join(
-        f'<button type="button" class="translate-lang notranslate" '
-        f'translate="no" data-lang="{code}">{name}</button>'
-        for code, name in TRANSLATE_LANGS)
-    + '</div>'
+    '<h2><span class="translate-head-icon" aria-hidden="true">'
+    '&#25991;<sup>A</sup></span> Select your language</h2>'
+    '<div class="translate-langs">' + _translate_buttons(TRANSLATE_FIRST) + '</div>'
+    '<button type="button" class="translate-more notranslate" translate="no" '
+    'id="translateMore" aria-expanded="false" aria-controls="translateExtra" '
+    'aria-label="View all languages">'
+    '&#127760; &#127477;&#127473; &#127481;&#127484; &#127482;&#127462; '
+    '&#127480;&#127466; &#127472;&#127466; + ? <span aria-hidden="true">&#8595;</span></button>'
+    '<div class="translate-langs translate-extra" id="translateExtra" hidden>'
+    + _translate_buttons(TRANSLATE_EXTRA) + '</div>'
     '<p class="translate-note">Audio stays English; page text changes. '
     'Machine translation is good for reading, not perfect. '
     '<span class="notranslate" translate="no">ChanaUnleashed</span> '
@@ -2089,13 +2118,20 @@ if(apply(want)||n>50)clearInterval(t)},200);return}
 loaded=true;
 window.cuTranslateInit=function(){
 new google.translate.TranslateElement({pageLanguage:"en",
-includedLanguages:"ja,hi,bn,ur,ne,ml,te,kn,mr,pa,gu,th,vi,id,ms,tl,ko,zh-CN,ar,es,pt,fr,de,it,nl,ru,tr,fa,si,ta",
+includedLanguages:""" + ",".join(
+        code for code, _flag, _name in TRANSLATE_LANGS if code != "en")
+    + r""",
 autoDisplay:false},"google_translate_element");
 var n=0,t=setInterval(function(){n++;
 if(apply(want)||n>50)clearInterval(t)},200);};
 var sc=document.createElement("script");
 sc.src="https://translate.google.com/translate_a/element.js?cb=cuTranslateInit";
 sc.async=true;document.body.appendChild(sc);}
+var more=document.getElementById("translateMore"),extra=document.getElementById("translateExtra");
+if(more&&extra)more.addEventListener("click",function(){
+var open=extra.hidden;extra.hidden=!open;
+more.setAttribute("aria-expanded",open?"true":"false");
+more.querySelector("span").innerHTML=open?"&#8593;":"&#8595;";});
 panel.addEventListener("click",function(e){
 var b=e.target.closest("[data-lang]");if(!b)return;
 var lang=b.getAttribute("data-lang");
