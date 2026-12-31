@@ -199,7 +199,7 @@ def watch_row(slug, ep_title, video_id, spotify_btn):
 
 # Click-to-load YouTube facade: no iframe (and no YouTube cookies/tracking)
 # until the visitor presses play. Embed uses youtube-nocookie, no autoplay.
-YT_LAZY_SCRIPT = """<script>(function(){document.querySelectorAll(".yt-lazy").forEach(function(box){var btn=box.querySelector(".yt-play");if(!btn)return;btn.addEventListener("click",function(){var id=box.getAttribute("data-video-id");var f=document.createElement("iframe");f.src="https://www.youtube-nocookie.com/embed/"+id+"?rel=0";f.title=box.getAttribute("data-title")||"YouTube video";f.allow="accelerometer; encrypted-media; picture-in-picture";f.allowFullscreen=true;f.setAttribute("frameborder","0");box.innerHTML="";box.appendChild(f);box.classList.add("yt-loaded")})})})();</script>"""
+YT_LAZY_SCRIPT = r"""<script>(function(){document.querySelectorAll(".yt-lazy").forEach(function(box){var btn=box.querySelector(".yt-play");if(!btn)return;btn.addEventListener("click",function(){var id=box.getAttribute("data-video-id");var f=document.createElement("iframe");f.src="https://www.youtube-nocookie.com/embed/"+id+"?rel=0";f.title=box.getAttribute("data-title")||"YouTube video";f.allow="accelerometer; encrypted-media; picture-in-picture";f.allowFullscreen=true;f.setAttribute("frameborder","0");box.innerHTML="";box.appendChild(f);box.classList.add("yt-loaded")})})})();</script>"""
 
 
 def yt_lazy_player(video_id, ep_title, cover=""):
@@ -1570,20 +1570,23 @@ to{transform:rotate(6deg) translateX(9px)}}
 :root{--btn-radius:12px;--btn-min-h:44px;--btn-pad:.55rem .9rem}
 .btn,.share-big a,.share-big button,.mood-chip,nav.main-nav a,.bottom-menu a,
 .sortbtn,.topic,.fav-btn,.sleep-btn,.radio-btn,.back,#toTop,
-.theme-switch button,.continue-btn,.fav-clear,.quiz-btn,.quote-btn,.mini-btn,.install-btn{
+.theme-switch button,.continue-btn,.fav-clear,.quiz-btn,.quote-btn,.mini-btn,.install-btn,
+.translate-btn,.translate-lang{
 border-radius:var(--btn-radius);min-height:var(--btn-min-h);
 display:inline-flex;align-items:center;justify-content:center;gap:.4rem;
 padding:var(--btn-pad);font-family:inherit;font-weight:800;font-size:.95rem;
 line-height:1.25;text-align:center;text-decoration:none;cursor:pointer;
 border:2px solid var(--border);transition:filter .15s,border-color .15s,background .15s}
 .btn:hover,.share-big a:hover,.share-big button:hover,.mood-chip:hover,
-nav.main-nav a:hover,.bottom-menu a:hover,.sortbtn:hover,.topic:hover,
+nav.main-nav a:hover,.bottom-menu a:hover,.sortbtn:hover,.topic:hover,.translate-btn:hover,.translate-lang:hover,
 .fav-btn:hover,.sleep-btn:hover,.radio-btn:hover,.back:hover,
 .quiz-btn:hover,.quote-btn:hover,.mini-btn:hover,.install-btn:hover{filter:brightness(1.07)}
 button:focus-visible,a:focus-visible{outline:3px solid var(--gold2);outline-offset:2px}
 /* Top nav: real pill buttons, easy clicking, wrap by width */
 .bar nav.main-nav{display:flex;flex-wrap:wrap;gap:.45rem;align-items:center;justify-content:flex-end}
 nav.main-nav a{margin-left:0;background:var(--card);color:var(--text);padding:.5rem .85rem}
+.bar-top .translate-btn{background:var(--card);color:var(--text);padding:.35rem .6rem;border-color:var(--gold)}
+.bar-top .translate-btn:hover{border-color:var(--gold);color:var(--gold2)}
 nav.main-nav a:hover{border-color:var(--gold);color:var(--gold2)}
 .theme-switch{margin-left:0}
 .theme-switch button{width:44px;height:44px;padding:0;font-size:1.05rem;background:var(--card)}
@@ -1870,6 +1873,55 @@ padding:.5rem .25rem;font-size:.92rem}
 #mood,#latest,#podcasts{scroll-margin-top:90px}
 @media(max-width:640px){.bottom-menu a{font-size:.86rem;padding:.5rem .1rem}}
 @media(prefers-reduced-motion:reduce){.bottom-menu a{transition:none}}
+/* ===== TRANSLATE (Chanaka Dec 31): one button, lazy Google Translate.
+   No Google script on first load; it loads only after a language tap
+   (or on later pages if the visitor already chose a language).
+   Audio stays English; page text changes. Brand words protected. */
+.translate-panel{max-width:1100px;margin:.6rem auto 0;padding:.8rem;
+background:var(--card);border:2px solid var(--gold);border-radius:16px}
+.translate-panel[hidden]{display:none}
+.translate-panel h2{margin:.1rem 0 .6rem;font-size:1.05rem}
+.translate-langs{display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:.45rem;max-height:min(52vh,430px);overflow-y:auto;padding:.15rem}
+.translate-lang{background:var(--card2);color:var(--text);width:100%}
+.translate-lang:hover{border-color:var(--gold);color:var(--gold2)}
+.translate-note{margin:.6rem 0 0;font-size:.88rem;opacity:.85}
+#google_translate_element{display:none}
+/* Final placement (Chanaka Dec 31): toppest row, right of logo,
+   button same height as logo row (44px), no visible word: globe
+   icon + small open window of flags moving slowly right to left.
+   Click globe or any flag opens the language list. */
+.bar-top{display:flex;align-items:center;justify-content:space-between;
+gap:.75rem;width:100%;min-height:44px}
+.bar-top .brand{display:inline-flex;align-items:center;min-height:44px;line-height:1.15}
+.bar nav.main-nav{flex:1 1 100%}
+.bar-top .translate-btn{display:inline-flex;align-items:center;gap:.5rem;
+height:44px;min-height:44px;flex:0 0 auto;overflow:hidden}
+.translate-flags{display:block;width:92px;overflow:hidden;pointer-events:none;
+-webkit-mask-image:linear-gradient(90deg,transparent,#000 14%,#000 86%,transparent);
+mask-image:linear-gradient(90deg,transparent,#000 14%,#000 86%,transparent)}
+.translate-flags-track{display:inline-flex;white-space:nowrap;line-height:1;
+font-size:1.15rem;animation:translateFlags 18s linear infinite;will-change:transform}
+.translate-flags-track>span{display:inline-flex;gap:.45rem;padding-right:.45rem}
+.translate-btn:hover .translate-flags-track,
+.translate-btn:focus-visible .translate-flags-track{animation-play-state:paused}
+@keyframes translateFlags{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+@media(max-width:640px){.bar-top{gap:.5rem}.bar-top .brand{font-size:1.22rem}
+.bar-top .translate-btn{gap:.35rem;padding:.3rem .45rem}
+.translate-flags{width:58px}.translate-flags-track{font-size:1.05rem}}
+@media(max-width:380px){.bar-top .brand{font-size:1.12rem}.translate-flags{width:44px}}
+.translate-icon{width:28px;height:28px;flex:0 0 auto;overflow:visible;
+animation:translatePulse 2.4s ease-in-out infinite;transform-origin:50% 50%}
+.translate-icon .ti-bubble-a{animation:translateBlink 2.4s ease-in-out infinite}
+.translate-icon .ti-bubble-b{animation:translateBlink 2.4s ease-in-out -1.2s infinite}
+@keyframes translatePulse{0%,100%{transform:scale(1);
+filter:drop-shadow(0 0 0 rgba(242,201,76,0))}
+50%{transform:scale(1.09);filter:drop-shadow(0 0 6px rgba(242,201,76,.85))}}
+@keyframes translateBlink{0%,100%{opacity:1}50%{opacity:.55}}
+@media(prefers-reduced-motion:reduce){
+.translate-icon,.translate-icon .ti-bubble-a,.translate-icon .ti-bubble-b,.translate-flags-track{animation:none}}
+.goog-te-banner-frame{display:none!important}
+body{top:0!important}
+.goog-text-highlight{background:none!important;box-shadow:none!important}
 
 """
 
@@ -1981,6 +2033,84 @@ def unique_slug(title, guid, date_iso, used):
     return slug
 
 
+
+# One Translate button (Chanaka Dec 31, 2026): tap -> language panel ->
+# Google Translate element script loads LAZILY (never on first load for
+# English visitors). If the visitor already picked a language, the
+# googtrans cookie makes later pages load it so the choice persists.
+TRANSLATE_LANGS = [
+    ("en", "English (original)"), ("ja", "日本語 Japanese"),
+    ("hi", "हिन्दी Hindi"), ("bn", "বাংলা Bengali"),
+    ("ur", "اردو Urdu"), ("ne", "नेपाली Nepali"),
+    ("ml", "മലയാളം Malayalam"), ("te", "తెలుగు Telugu"),
+    ("kn", "ಕನ್ನಡ Kannada"), ("mr", "मराठी Marathi"),
+    ("pa", "ਪੰਜਾਬੀ Punjabi"), ("gu", "ગુજરાતી Gujarati"),
+    ("th", "ไทย Thai"), ("vi", "Tiếng Việt Vietnamese"),
+    ("id", "Bahasa Indonesia"), ("ms", "Bahasa Melayu Malay"),
+    ("tl", "Filipino Tagalog"), ("ko", "한국어 Korean"),
+    ("zh-CN", "中文 Chinese"), ("ar", "العربية Arabic"),
+    ("es", "Español Spanish"), ("pt", "Português Portuguese"),
+    ("fr", "Français French"), ("de", "Deutsch German"),
+    ("it", "Italiano Italian"), ("nl", "Nederlands Dutch"),
+    ("ru", "Русский Russian"), ("tr", "Türkçe Turkish"),
+    ("fa", "فارسی Persian"), ("si", "සිංහල Sinhala"),
+    ("ta", "தமிழ் Tamil"),
+]
+TRANSLATE_HTML = (
+    '<div id="translatePanel" class="translate-panel" role="region" '
+    'aria-label="Translate this page" hidden>'
+    '<h2>&#127760; Translate this page</h2>'
+    '<div class="translate-langs">'
+    + "".join(
+        f'<button type="button" class="translate-lang notranslate" '
+        f'translate="no" data-lang="{code}">{name}</button>'
+        for code, name in TRANSLATE_LANGS)
+    + '</div>'
+    '<p class="translate-note">Audio stays English; page text changes. '
+    'Machine translation is good for reading, not perfect. '
+    '<span class="notranslate" translate="no">ChanaUnleashed</span> '
+    'names stay as they are.</p></div>'
+    '<div id="google_translate_element" aria-hidden="true"></div>'
+    r"""<script>(function(){
+var btn=document.getElementById("translateBtn"),
+panel=document.getElementById("translatePanel"),loaded=false,want="";
+if(!btn||!panel)return;
+btn.addEventListener("click",function(){
+var open=panel.hidden;panel.hidden=!open;
+btn.setAttribute("aria-expanded",open?"true":"false");
+if(open)panel.scrollIntoView({behavior:"smooth",block:"nearest"});});
+function combo(){return document.querySelector(".goog-te-combo")}
+function apply(lang){var c=combo();if(!c)return false;
+c.value=lang;c.dispatchEvent(new Event("change"));return true}
+function load(lang){want=lang;
+if(apply(lang))return;
+if(loaded){var n=0,t=setInterval(function(){n++;
+if(apply(want)||n>50)clearInterval(t)},200);return}
+loaded=true;
+window.cuTranslateInit=function(){
+new google.translate.TranslateElement({pageLanguage:"en",
+includedLanguages:"ja,hi,bn,ur,ne,ml,te,kn,mr,pa,gu,th,vi,id,ms,tl,ko,zh-CN,ar,es,pt,fr,de,it,nl,ru,tr,fa,si,ta",
+autoDisplay:false},"google_translate_element");
+var n=0,t=setInterval(function(){n++;
+if(apply(want)||n>50)clearInterval(t)},200);};
+var sc=document.createElement("script");
+sc.src="https://translate.google.com/translate_a/element.js?cb=cuTranslateInit";
+sc.async=true;document.body.appendChild(sc);}
+panel.addEventListener("click",function(e){
+var b=e.target.closest("[data-lang]");if(!b)return;
+var lang=b.getAttribute("data-lang");
+panel.hidden=true;btn.setAttribute("aria-expanded","false");
+if(lang==="en"){
+document.cookie="googtrans=;expires=Thu, 01 Jan 1970 00:00:00 GMT;path=/";
+document.cookie="googtrans=;expires=Thu, 01 Jan 1970 00:00:00 GMT;path=/;domain=."+location.hostname;
+location.reload();return}
+load(lang);});
+var m=document.cookie.match(/googtrans=\/en\/([a-zA-Z-]+)/);
+if(m&&m[1]&&m[1]!=="en")load(m[1]);
+})();</script>"""
+)
+
+
 def shell(title, description, path, body, og_image="", json_ld=None):
     canonical = f"{SITE_URL}/{path}" if path else f"{SITE_URL}/"
     depth = path.count("/") if path else 0
@@ -2050,7 +2180,10 @@ if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)
 <div id="sky" aria-hidden="true"></div>
 <div id="scrollProgress" aria-hidden="true"><div id="scrollFill"></div><span id="scrollCrown">&#128081;</span></div>
 <header><div class="bar">
-<a class="brand" href="{root}index.html">ChanaUnleashed</a>
+<div class="bar-top">
+<a class="brand notranslate" translate="no" href="{root}index.html">ChanaUnleashed</a>
+<button type="button" class="translate-btn notranslate" translate="no" id="translateBtn" aria-expanded="false" aria-controls="translatePanel" aria-label="Translate this page" title="Translate this page"><svg class="translate-icon" viewBox="0 0 48 48" aria-hidden="true" focusable="false"><circle cx="20" cy="25" r="15" fill="#7fd4d9" stroke="#d4a72c" stroke-width="2.6"/><path d="M5.5 25h29M20 10c-4.2 4.4-6.3 9.4-6.3 15S15.8 35.6 20 40c4.2-4.4 6.3-9.4 6.3-15S24.2 14.4 20 10Z" fill="none" stroke="#14666b" stroke-width="1.9"/><path d="M8 16.5c3.8 2 7.8 3 12 3s8.2-1 12-3M8 33.5c3.8-2 7.8-3 12-3s8.2 1 12 3" fill="none" stroke="#14666b" stroke-width="1.9"/><g class="ti-bubble-a"><path d="M29 3h13a4 4 0 0 1 4 4v9a4 4 0 0 1-4 4h-6l-5 5v-5h-2a4 4 0 0 1-4-4V7a4 4 0 0 1 4-4Z" fill="#fff8e6" stroke="#d4a72c" stroke-width="2.2"/><text x="35.5" y="17" text-anchor="middle" font-size="12" font-weight="800" fill="#14666b" font-family="Arial,sans-serif">A</text></g><g class="ti-bubble-b"><path d="M31 29h12a4 4 0 0 1 4 4v8a4 4 0 0 1-4 4h-5l-4.5 4v-4H31a4 4 0 0 1-4-4v-8a4 4 0 0 1 4-4Z" fill="#f2c94c" stroke="#8a6410" stroke-width="2.2"/><text x="37" y="42" text-anchor="middle" font-size="11" font-weight="800" fill="#3a2a05" font-family="Arial,sans-serif">&#25991;</text></g></svg><span class="translate-flags" aria-hidden="true"><span class="translate-flags-track"><span>&#127464;&#127475; &#127471;&#127477; &#127480;&#127462; &#127470;&#127475; &#127466;&#127480; &#127467;&#127479; &#127465;&#127466; &#127472;&#127479; &#127463;&#127479; &#127470;&#127481; &#127481;&#127469; &#127483;&#127475;</span><span>&#127464;&#127475; &#127471;&#127477; &#127480;&#127462; &#127470;&#127475; &#127466;&#127480; &#127467;&#127479; &#127465;&#127466; &#127472;&#127479; &#127463;&#127479; &#127470;&#127481; &#127481;&#127469; &#127483;&#127475;</span></span></span></button>
+</div>
 <nav class="main-nav" aria-label="Main">
 <a href="{root}index.html">Podcasts</a>
 <a href="{root}health-picks.html">Health Picks</a>
@@ -2060,25 +2193,26 @@ if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)
 <a href="{root}guestbook.html">Guestbook</a>
 <a href="{root}favorites.html">&#10084; Favorites</a>
 <a href="{root}passport.html">&#128081; Passport</a>
-<a href="{LINKTREE}" target="_blank" rel="noopener">More from ChanaUnleashed</a>
+<a href="{LINKTREE}" target="_blank" rel="noopener">More from <span class="notranslate" translate="no">ChanaUnleashed</span></a>
 <span class="theme-switch" role="group" aria-label="Theme">
 <button id="themeSun" type="button" aria-label="Light theme" title="Light theme">&#9728;&#65039;</button>
 <button id="themeMoon" type="button" aria-label="Dark theme" title="Dark theme">&#127769;</button></span>
 </nav></div></header>
+{TRANSLATE_HTML}
 <main>
 {body}
 </main>
 <footer>
 <p>{html.escape(DISCLOSURE)}</p>
-<p>&copy; 2007 - 2026 ChanaUnleashed &middot; Podcasts for outwork the algorithm! &middot;
-<a href="{LINKTREE}" target="_blank" rel="noopener">linktr.ee/chanaunleashed</a></p>
-<p class="install-row"><button type="button" class="install-btn" id="installBtn" hidden>&#128242; Install ChanaUnleashed app</button><button type="button" class="install-btn" id="installDismiss" hidden>Not now</button></p>
+<p>&copy; 2007 - 2026 <span class="notranslate" translate="no">ChanaUnleashed</span> &middot; Podcasts for outwork the algorithm! &middot;
+<a href="{LINKTREE}" target="_blank" rel="noopener" class="notranslate" translate="no">linktr.ee/chanaunleashed</a></p>
+<p class="install-row"><button type="button" class="install-btn" id="installBtn" hidden>&#128242; Install <span class="notranslate" translate="no">ChanaUnleashed</span> app</button><button type="button" class="install-btn" id="installDismiss" hidden>Not now</button></p>
 <p>Say hello in our <a href="{root}guestbook.html">Guestbook</a> — no email needed, tell us your country and your favourite episode.</p>
 </footer>
 {bottom_menu}
 <div id="miniPlayer" class="mini-player" role="region" aria-label="Mini player" hidden>
 <img id="miniCover" src="{root}favicon.png" alt="" loading="lazy">
-<div class="mini-info"><a class="mini-title" id="miniTitle" href="#">ChanaUnleashed</a>
+<div class="mini-info"><a class="mini-title notranslate" translate="no" id="miniTitle" href="#">ChanaUnleashed</a>
 <span class="mini-show" id="miniShow"></span></div>
 <button type="button" class="mini-btn" id="miniToggle" aria-label="Play / resume" aria-pressed="false">&#9654;</button>
 <button type="button" class="mini-btn mini-close" id="miniClose" aria-label="Close mini player">&times;</button>
@@ -2467,7 +2601,7 @@ def ep_card(ep, href, show_title=False):
     )
     meta = html.escape(ep["date_label"])
     if show_title:
-        meta = f'{html.escape(ep["show_title"])}<br>{meta}'
+        meta = (f'<span class="notranslate" translate="no">'f'{html.escape(ep["show_title"])}</span><br>{meta}')
     badges = ""
     if ep.get("duration") or ep.get("date_label"):
         badges = '<span class="badges">' + "".join(
@@ -2691,7 +2825,7 @@ def build():
                           + player_html
                           + watch_row(slug, ep["title"], ep.get("youtube_id", ""), spotify_btn)
                           + '<div class="ep-links">' + google_btn(ep["title"])
-                          + f'<a class="btn btn-outline" href="{LINKTREE}" target="_blank" rel="noopener">More from ChanaUnleashed</a></div>'
+                          + f'<a class="btn btn-outline" href="{LINKTREE}" target="_blank" rel="noopener">More from <span class="notranslate" translate="no">ChanaUnleashed</span></a></div>'
                           + "</section>"
                           + (YT_LAZY_SCRIPT if ep.get("youtube_id") else ""))
             # Script goes after the bottom row so both rows exist in the DOM
@@ -2714,10 +2848,10 @@ def build():
                         + "".join(ep_card(m, f'{m["slug"]}.html') for m in picks) + "</div>")
 
             body = f"""
-<a class="back" href="index.html">&larr; {html.escape(title)}</a>
+<a class="back" href="index.html">&larr; <span class="notranslate" translate="no">{html.escape(title)}</span></a>
 <div class="hero page-head{accent_class(slug)}"><div>{cover_tag}</div><div>
 <h1>{html.escape(ep['title'])}</h1>
-<p class="subtitle">{html.escape(title)}{' &middot; ' + meta_bits if meta_bits else ''}</p>
+<p class="subtitle"><span class="notranslate" translate="no">{html.escape(title)}</span>{' &middot; ' + meta_bits if meta_bits else ''}</p>
 {ep_badges}
 {fav_btn(ep, ep['slug'] + '.html', hero=True)}
 {share_row_top}
@@ -2727,7 +2861,7 @@ def build():
 <div class="notes">{notes_html}</div>
 {audio_section}
 {picks_section}
-<p style="margin-top:2rem"><a class="btn" href="{LINKTREE}" target="_blank" rel="noopener">Follow ChanaUnleashed everywhere</a></p>
+<p style="margin-top:2rem"><a class="btn" href="{LINKTREE}" target="_blank" rel="noopener">Follow <span class="notranslate" translate="no">ChanaUnleashed</span> everywhere</a></p>
 {pn}
 {more}
 {share_row_bottom}
@@ -2769,7 +2903,7 @@ def build():
         show_body = f"""
 <a class="back" href="../../index.html">&larr; All podcasts</a>
 <div class="page-head{accent_class(slug)}">
-<h1>{html.escape(title)}</h1>
+<h1 class="notranslate" translate="no">{html.escape(title)}</h1>
 <p class="subtitle">{html.escape(show['description'])}<br><span id="epCount">{len(episodes)}</span> episodes</p>
 {top_actions(title, spotify_show_btn(slug) + apple_btn(slug))}
 {share_row(f"{SITE_URL}/shows/{slug}/index.html", f"{title} — ChanaUnleashed", "Share this show")}
@@ -2813,7 +2947,7 @@ btn.textContent=newest?"Sort: Newest first":"Sort: Oldest first";
         )
         show_cards.append(f"""
 <a class="card show-card{accent_class(slug)}" href="shows/{slug}/index.html">{cover_tag}
-<span class="card-title">{html.escape(title)}</span>
+<span class="card-title notranslate" translate="no">{html.escape(title)}</span>
 <span class="card-meta">{html.escape(show['description'])}</span>
 <span class="card-meta">{len(episodes)} episodes</span></a>""")
 
