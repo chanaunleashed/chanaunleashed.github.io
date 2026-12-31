@@ -1887,8 +1887,9 @@ max-height:min(72vh,640px);overflow-y:auto}
 .translate-langs{display:grid;grid-template-columns:1fr 1fr;gap:.45rem;padding:.15rem}
 .translate-more{display:flex;align-items:center;justify-content:center;gap:.5rem;width:100%;min-height:52px;margin:.7rem 0 .2rem;padding:.55rem .75rem;border-radius:999px;border:2px solid var(--gold);background:linear-gradient(135deg,#fff7dd,#ffe9a8);color:#4a3500;font-size:1.15rem;font-weight:800;cursor:pointer}
 .translate-more:hover{filter:brightness(1.03)}
-.translate-extra[hidden]{display:none}
-.translate-extra{margin-top:.45rem}
+.translate-full[hidden]{display:none}
+.translate-search{width:100%;box-sizing:border-box;margin:.55rem 0;padding:.65rem .8rem;border-radius:999px;border:2px solid var(--gold);background:var(--card2);color:var(--text);font-size:1rem}
+.translate-loading{margin:.5rem 0;opacity:.85}
 .translate-lang{background:var(--card2);color:var(--text);width:100%;justify-content:flex-start;text-align:left;gap:.6rem;padding:.55rem .75rem}
 .translate-lang:hover{border-color:var(--gold);color:var(--gold2)}
 .translate-flag{font-size:1.3rem;line-height:1;flex:0 0 auto}
@@ -2082,19 +2083,57 @@ def _translate_buttons(langs):
         f'<span class="translate-flag" aria-hidden="true">{flag}</span>'
         f'<span class="translate-name">{name}</span></button>'
         for code, flag, name in langs)
+# Known flag + native name by code, used to label the full Google list.
+TRANSLATE_KNOWN = {code: [flag, name]
+                   for code, flag, name in TRANSLATE_LANGS}
+TRANSLATE_KNOWN.update({
+    "af": ["🇿🇦", "Afrikaans"], "sq": ["🇦🇱", "Shqip"],
+    "am": ["🇪🇹", "አማርኛ"], "hy": ["🇦🇲", "Հայերեն"],
+    "az": ["🇦🇿", "Azərbaycan"], "eu": ["🇪🇸", "Euskara"],
+    "be": ["🇧🇾", "Беларуская"], "bg": ["🇧🇬", "Български"],
+    "ca": ["🇪🇸", "Català"], "hr": ["🇭🇷", "Hrvatski"],
+    "da": ["🇩🇰", "Dansk"], "eo": ["🌐", "Esperanto"],
+    "et": ["🇪🇪", "Eesti"], "fi": ["🇫🇮", "Suomi"],
+    "gl": ["🇪🇸", "Galego"], "ka": ["🇬🇪", "ქართული"],
+    "gu": ["🇮🇳", "ગુજરાતી"], "ha": ["🇳🇬", "Hausa"],
+    "haw": ["🇺🇸", "ʻŌlelo Hawaiʻi"], "is": ["🇮🇸", "Íslenska"],
+    "ig": ["🇳🇬", "Igbo"], "ga": ["🇮🇪", "Gaeilge"],
+    "kn": ["🇮🇳", "ಕನ್ನಡ"], "kk": ["🇰🇿", "Қазақша"],
+    "km": ["🇰🇭", "ខ្មែរ"], "ky": ["🇰🇬", "Кыргызча"],
+    "lo": ["🇱🇦", "ລາວ"], "la": ["🌐", "Latina"],
+    "lv": ["🇱🇻", "Latviešu"], "lt": ["🇱🇹", "Lietuvių"],
+    "lb": ["🇱🇺", "Lëtzebuergesch"], "mk": ["🇲🇰", "Македонски"],
+    "ml": ["🇮🇳", "മലയാളം"], "mt": ["🇲🇹", "Malti"],
+    "mi": ["🇳🇿", "Te Reo Māori"], "mn": ["🇲🇳", "Монгол"],
+    "my": ["🇲🇲", "မြန်မာ"], "ne": ["🇳🇵", "नेपाली"],
+    "no": ["🇳🇴", "Norsk"], "ps": ["🇦🇫", "پښتو"],
+    "pa": ["🇮🇳", "ਪੰਜਾਬੀ"], "sr": ["🇷🇸", "Српски"],
+    "sk": ["🇸🇰", "Slovenčina"], "sl": ["🇸🇮", "Slovenščina"],
+    "so": ["🇸🇴", "Soomaali"], "su": ["🇮🇩", "Basa Sunda"],
+    "tg": ["🇹🇯", "Тоҷикӣ"], "te": ["🇮🇳", "తెలుగు"],
+    "uz": ["🇺🇿", "Oʻzbek"], "cy": ["🏴󠁧󠁢󠁷󠁬󠁳󠁿", "Cymraeg"],
+    "yi": ["🌐", "ייִדיש"], "zu": ["🇿🇦", "isiZulu"],
+    "he": ["🇮🇱", "עברית"], "fil": ["🇵🇭", "Filipino"],
+    "jw": ["🇮🇩", "Basa Jawa"], "jv": ["🇮🇩", "Basa Jawa"],
+})
 TRANSLATE_HTML = (
     '<div id="translatePanel" class="translate-panel" role="region" '
     'aria-label="Translate this page" hidden>'
     '<h2><span class="translate-head-icon" aria-hidden="true">'
     '&#25991;<sup>A</sup></span> Select your language</h2>'
-    '<div class="translate-langs">' + _translate_buttons(TRANSLATE_FIRST) + '</div>'
+    '<div class="translate-langs" id="translateLangs">'
+    + _translate_buttons(TRANSLATE_FIRST) + '</div>'
     '<button type="button" class="translate-more notranslate" translate="no" '
-    'id="translateMore" aria-expanded="false" aria-controls="translateExtra" '
+    'id="translateMore" aria-expanded="false" aria-controls="translateFull" '
     'aria-label="View all languages">'
     '&#127760; &#127477;&#127473; &#127481;&#127484; &#127482;&#127462; '
     '&#127480;&#127466; &#127472;&#127466; + ? <span aria-hidden="true">&#8595;</span></button>'
-    '<div class="translate-langs translate-extra" id="translateExtra" hidden>'
-    + _translate_buttons(TRANSLATE_EXTRA) + '</div>'
+    '<div class="translate-full" id="translateFull" hidden>'
+    '<input type="search" class="translate-search notranslate" translate="no" '
+    'id="translateSearch" placeholder="&#128269; Search language" '
+    'aria-label="Search language">'
+    '<p class="translate-loading" id="translateLoading">Loading all languages…</p>'
+    '<div class="translate-langs" id="translateAll"></div></div>'
     '<p class="translate-note">Audio stays English; page text changes. '
     'Machine translation is good for reading, not perfect. '
     '<span class="notranslate" translate="no">ChanaUnleashed</span> '
@@ -2110,28 +2149,57 @@ btn.setAttribute("aria-expanded",open?"true":"false");
 if(open)panel.scrollIntoView({behavior:"smooth",block:"nearest"});});
 function combo(){return document.querySelector(".goog-te-combo")}
 function apply(lang){var c=combo();if(!c)return false;
-c.value=lang;c.dispatchEvent(new Event("change"));return true}
-function load(lang){want=lang;
-if(apply(lang))return;
-if(loaded){var n=0,t=setInterval(function(){n++;
-if(apply(want)||n>50)clearInterval(t)},200);return}
+c.value=lang;c.dispatchEvent(new Event("change"));return c.value===lang}
+var waiters=[];
+function ensure(done){
+if(combo()){done();return}
+waiters.push(done);
+if(loaded)return;
 loaded=true;
 window.cuTranslateInit=function(){
 new google.translate.TranslateElement({pageLanguage:"en",
-includedLanguages:""" + '"' + ",".join(
-        code for code, _flag, _name in TRANSLATE_LANGS if code != "en")
-    + '"' + r""",
 autoDisplay:false},"google_translate_element");
 var n=0,t=setInterval(function(){n++;
-if(apply(want)||n>50)clearInterval(t)},200);};
+if(combo()||n>75){clearInterval(t);
+var w=waiters;waiters=[];for(var i=0;i<w.length;i++)w[i]()}},200);};
 var sc=document.createElement("script");
 sc.src="https://translate.google.com/translate_a/element.js?cb=cuTranslateInit";
 sc.async=true;document.body.appendChild(sc);}
-var more=document.getElementById("translateMore"),extra=document.getElementById("translateExtra");
-if(more&&extra)more.addEventListener("click",function(){
-var open=extra.hidden;extra.hidden=!open;
+function load(lang){want=lang;ensure(function(){
+var n=0,t=setInterval(function(){n++;
+if(apply(want)||n>25)clearInterval(t)},200);});}
+var known=""" + json.dumps(TRANSLATE_KNOWN, ensure_ascii=False) + r""";
+var more=document.getElementById("translateMore"),
+full=document.getElementById("translateFull"),
+all=document.getElementById("translateAll"),
+search=document.getElementById("translateSearch"),
+loading=document.getElementById("translateLoading"),populated=false;
+function populate(){
+if(populated)return;var c=combo();if(!c)return;populated=true;
+var seen={},html="",count=0;
+for(var i=0;i<c.options.length;i++){
+var o=c.options[i],code=o.value;
+if(!code||seen[code])continue;seen[code]=1;count++;
+var k=known[code],flag=k?k[0]:"\uD83C\uDF10",
+name=code==="en"?"English (original)":(k?k[1]:o.text);
+html+='<button type="button" class="translate-lang notranslate" translate="no" data-lang="'+code+'">'
++'<span class="translate-flag" aria-hidden="true">'+flag+'</span>'
++'<span class="translate-name">'+name+'</span></button>';}
+all.innerHTML=html;
+if(loading)loading.textContent=count+" languages";}
+if(more&&full)more.addEventListener("click",function(){
+var open=full.hidden;full.hidden=!open;
 more.setAttribute("aria-expanded",open?"true":"false");
-more.querySelector("span").innerHTML=open?"&#8593;":"&#8595;";});
+more.querySelector("span").innerHTML=open?"&#8593;":"&#8595;";
+if(open){ensure(populate);
+if(search)search.focus({preventScroll:true});}});
+if(search)search.addEventListener("input",function(){
+var q=search.value.toLowerCase(),
+bs=all.querySelectorAll("[data-lang]");
+for(var i=0;i<bs.length;i++){
+var hit=bs[i].textContent.toLowerCase().indexOf(q)>-1
+||bs[i].getAttribute("data-lang").toLowerCase().indexOf(q)>-1;
+bs[i].style.display=hit?"":"none";}});
 panel.addEventListener("click",function(e){
 var b=e.target.closest("[data-lang]");if(!b)return;
 var lang=b.getAttribute("data-lang");
