@@ -2118,9 +2118,9 @@ if(apply(want)||n>50)clearInterval(t)},200);return}
 loaded=true;
 window.cuTranslateInit=function(){
 new google.translate.TranslateElement({pageLanguage:"en",
-includedLanguages:""" + ",".join(
+includedLanguages:""" + '"' + ",".join(
         code for code, _flag, _name in TRANSLATE_LANGS if code != "en")
-    + r""",
+    + '"' + r""",
 autoDisplay:false},"google_translate_element");
 var n=0,t=setInterval(function(){n++;
 if(apply(want)||n>50)clearInterval(t)},200);};
