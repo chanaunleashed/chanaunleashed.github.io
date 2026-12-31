@@ -2284,6 +2284,7 @@ def shell(title, description, path, body, og_image="", json_ld=None):
 <title>{html.escape(title)} | ChanaUnleashed</title>
 <meta name="description" content="{html.escape(description, quote=True)}">
 <meta name="theme-color" content="#0d0b08">
+<meta name="naver-site-verification" content="a365f8ba667070a3484da182072222af3ae747bc">
 <script>(function(){{try{{var t=localStorage.getItem("cu-theme");
 if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t);
 }}catch(e){{}}}})();</script>
