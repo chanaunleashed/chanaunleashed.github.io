@@ -29,7 +29,7 @@ jobs:
           python-version: "3.12"
       - name: Build static site from 9 RSS feeds
         env:
-          SITE_URL: https://chanaunleashed.github.io
+          SITE_URL: https://chanaunleashed.com
         run: python build.py
       - uses: actions/upload-pages-artifact@v3
         with:
