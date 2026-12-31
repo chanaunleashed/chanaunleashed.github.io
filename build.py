@@ -2066,56 +2066,92 @@ TRANSLATE_FIRST = [
     ("fa", "🇮🇷", "فارسی"), ("nl", "🇳🇱", "Nederlands"),
     ("ms", "🇲🇾", "Bahasa Melayu"), ("iw", "🇮🇱", "עברית"),
 ]
-TRANSLATE_EXTRA = [
-    ("pl", "🇵🇱", "Polski"), ("zh-TW", "🇹🇼", "繁體中文"),
-    ("uk", "🇺🇦", "Українська"), ("sv", "🇸🇪", "Svenska"),
-    ("sw", "🇰🇪", "Kiswahili"), ("tl", "🇵🇭", "Filipino"),
-    ("yo", "🇳🇬", "Yorùbá"), ("ro", "🇷🇴", "Română"),
-    ("el", "🇬🇷", "Ελληνικά"), ("cs", "🇨🇿", "Čeština"),
-    ("hu", "🇭🇺", "Magyar"), ("mr", "🇮🇳", "मराठी"),
-    ("si", "🇱🇰", "සිංහල"), ("ta", "🇱🇰", "தமிழ்"),
+# Full list (Chanaka Dec 31, 2026): long flags button opens ALL
+# languages, hardcoded in the page (no waiting for Google's combo,
+# which could stay on "Loading..." forever). 133 languages: the
+# Google Translate set the website element supports, codes exactly
+# as the element uses them (iw, tl, jw, zh-CN, zh-TW, mni-Mtei).
+# (code, flag, native name, English name for search)
+TRANSLATE_ALL = [
+    ("af", "🇿🇦", "Afrikaans", "Afrikaans"), ("sq", "🇦🇱", "Shqip", "Albanian"),
+    ("am", "🇪🇹", "አማርኛ", "Amharic"), ("ar", "🇸🇦", "العربية", "Arabic"),
+    ("hy", "🇦🇲", "Հայերեն", "Armenian"), ("as", "🇮🇳", "অসমীয়া", "Assamese"),
+    ("ay", "🇧🇴", "Aymara", "Aymara"), ("az", "🇦🇿", "Azərbaycan", "Azerbaijani"),
+    ("bm", "🇲🇱", "Bamanakan", "Bambara"), ("eu", "🇪🇸", "Euskara", "Basque"),
+    ("be", "🇧🇾", "Беларуская", "Belarusian"), ("bn", "🇧🇩", "বাংলা", "Bengali"),
+    ("bho", "🇮🇳", "भोजपुरी", "Bhojpuri"), ("bs", "🇧🇦", "Bosanski", "Bosnian"),
+    ("bg", "🇧🇬", "Български", "Bulgarian"), ("ca", "🇪🇸", "Català", "Catalan"),
+    ("ceb", "🇵🇭", "Cebuano", "Cebuano"), ("ny", "🇲🇼", "Chichewa", "Chichewa Nyanja"),
+    ("zh-CN", "🇨🇳", "简体中文", "Chinese Simplified"), ("zh-TW", "🇹🇼", "繁體中文", "Chinese Traditional"),
+    ("co", "🇫🇷", "Corsu", "Corsican"), ("hr", "🇭🇷", "Hrvatski", "Croatian"),
+    ("cs", "🇨🇿", "Čeština", "Czech"), ("da", "🇩🇰", "Dansk", "Danish"),
+    ("dv", "🇲🇻", "ދިވެހި", "Dhivehi"), ("doi", "🇮🇳", "डोगरी", "Dogri"),
+    ("nl", "🇳🇱", "Nederlands", "Dutch"), ("en", "🇬🇧", "English (original)", "English"),
+    ("eo", "🌐", "Esperanto", "Esperanto"), ("et", "🇪🇪", "Eesti", "Estonian"),
+    ("ee", "🇬🇭", "Eʋegbe", "Ewe"), ("tl", "🇵🇭", "Filipino", "Filipino Tagalog"),
+    ("fi", "🇫🇮", "Suomi", "Finnish"), ("fr", "🇫🇷", "Français", "French"),
+    ("fy", "🇳🇱", "Frysk", "Frisian"), ("gl", "🇪🇸", "Galego", "Galician"),
+    ("ka", "🇬🇪", "ქართული", "Georgian"), ("de", "🇩🇪", "Deutsch", "German"),
+    ("el", "🇬🇷", "Ελληνικά", "Greek"), ("gn", "🇵🇾", "Guarani", "Guarani"),
+    ("gu", "🇮🇳", "ગુજરાતી", "Gujarati"), ("ht", "🇭🇹", "Kreyòl ayisyen", "Haitian Creole"),
+    ("ha", "🇳🇬", "Hausa", "Hausa"), ("haw", "🇺🇸", "ʻŌlelo Hawaiʻi", "Hawaiian"),
+    ("iw", "🇮🇱", "עברית", "Hebrew"), ("hi", "🇮🇳", "हिन्दी", "Hindi"),
+    ("hmn", "🌐", "Hmong", "Hmong"), ("hu", "🇭🇺", "Magyar", "Hungarian"),
+    ("is", "🇮🇸", "Íslenska", "Icelandic"), ("ig", "🇳🇬", "Igbo", "Igbo"),
+    ("ilo", "🇵🇭", "Ilokano", "Ilocano"), ("id", "🇮🇩", "Indonesia", "Indonesian"),
+    ("ga", "🇮🇪", "Gaeilge", "Irish"), ("it", "🇮🇹", "Italiano", "Italian"),
+    ("ja", "🇯🇵", "日本語", "Japanese"), ("jw", "🇮🇩", "Basa Jawa", "Javanese"),
+    ("kn", "🇮🇳", "ಕನ್ನಡ", "Kannada"), ("kk", "🇰🇿", "Қазақша", "Kazakh"),
+    ("km", "🇰🇭", "ខ្មែរ", "Khmer"), ("rw", "🇷🇼", "Ikinyarwanda", "Kinyarwanda"),
+    ("gom", "🇮🇳", "कोंकणी", "Konkani"), ("ko", "🇰🇷", "한국어", "Korean"),
+    ("kri", "🇸🇱", "Krio", "Krio"), ("ku", "🌐", "Kurdî", "Kurdish Kurmanji"),
+    ("ckb", "🇮🇶", "کوردیی ناوەندی", "Kurdish Sorani"), ("ky", "🇰🇬", "Кыргызча", "Kyrgyz"),
+    ("lo", "🇱🇦", "ລາວ", "Lao"), ("la", "🌐", "Latina", "Latin"),
+    ("lv", "🇱🇻", "Latviešu", "Latvian"), ("ln", "🇨🇩", "Lingála", "Lingala"),
+    ("lt", "🇱🇹", "Lietuvių", "Lithuanian"), ("lg", "🇺🇬", "Luganda", "Luganda"),
+    ("lb", "🇱🇺", "Lëtzebuergesch", "Luxembourgish"), ("mk", "🇲🇰", "Македонски", "Macedonian"),
+    ("mai", "🇮🇳", "मैथिली", "Maithili"), ("mg", "🇲🇬", "Malagasy", "Malagasy"),
+    ("ms", "🇲🇾", "Bahasa Melayu", "Malay"), ("ml", "🇮🇳", "മലയാളം", "Malayalam"),
+    ("mt", "🇲🇹", "Malti", "Maltese"), ("mi", "🇳🇿", "Te Reo Māori", "Maori"),
+    ("mr", "🇮🇳", "मराठी", "Marathi"), ("mni-Mtei", "🇮🇳", "ꯃꯩꯇꯩꯂꯣꯟ", "Meiteilon Manipuri"),
+    ("lus", "🇮🇳", "Mizo", "Mizo"), ("mn", "🇲🇳", "Монгол", "Mongolian"),
+    ("my", "🇲🇲", "မြန်မာ", "Myanmar Burmese"), ("ne", "🇳🇵", "नेपाली", "Nepali"),
+    ("no", "🇳🇴", "Norsk", "Norwegian"), ("or", "🇮🇳", "ଓଡ଼ିଆ", "Odia Oriya"),
+    ("om", "🇪🇹", "Afaan Oromoo", "Oromo"), ("ps", "🇦🇫", "پښتو", "Pashto"),
+    ("fa", "🇮🇷", "فارسی", "Persian"), ("pl", "🇵🇱", "Polski", "Polish"),
+    ("pt", "🇧🇷", "Português", "Portuguese"), ("pa", "🇮🇳", "ਪੰਜਾਬੀ", "Punjabi"),
+    ("qu", "🇵🇪", "Runasimi", "Quechua"), ("ro", "🇷🇴", "Română", "Romanian"),
+    ("ru", "🇷🇺", "Русский", "Russian"), ("sm", "🇼🇸", "Gagana Samoa", "Samoan"),
+    ("sa", "🇮🇳", "संस्कृतम्", "Sanskrit"), ("gd", "🏴󠁧󠁢󠁳󠁣󠁴󠁿", "Gàidhlig", "Scots Gaelic"),
+    ("nso", "🇿🇦", "Sesotho sa Leboa", "Sepedi"), ("sr", "🇷🇸", "Српски", "Serbian"),
+    ("st", "🇱🇸", "Sesotho", "Sesotho"), ("sn", "🇿🇼", "ChiShona", "Shona"),
+    ("sd", "🇵🇰", "سنڌي", "Sindhi"), ("si", "🇱🇰", "සිංහල", "Sinhala"),
+    ("sk", "🇸🇰", "Slovenčina", "Slovak"), ("sl", "🇸🇮", "Slovenščina", "Slovenian"),
+    ("so", "🇸🇴", "Soomaali", "Somali"), ("es", "🇪🇸", "Español", "Spanish"),
+    ("su", "🇮🇩", "Basa Sunda", "Sundanese"), ("sw", "🇰🇪", "Kiswahili", "Swahili"),
+    ("sv", "🇸🇪", "Svenska", "Swedish"), ("tg", "🇹🇯", "Тоҷикӣ", "Tajik"),
+    ("ta", "🇱🇰", "தமிழ்", "Tamil"), ("tt", "🌐", "Татарча", "Tatar"),
+    ("te", "🇮🇳", "తెలుగు", "Telugu"), ("th", "🇹🇭", "ไทย", "Thai"),
+    ("ti", "🇪🇷", "ትግርኛ", "Tigrinya"), ("ts", "🇿🇦", "Xitsonga", "Tsonga"),
+    ("tr", "🇹🇷", "Türkçe", "Turkish"), ("tk", "🇹🇲", "Türkmençe", "Turkmen"),
+    ("ak", "🇬🇭", "Akan", "Twi Akan"), ("uk", "🇺🇦", "Українська", "Ukrainian"),
+    ("ur", "🇵🇰", "اردو", "Urdu"), ("ug", "🌐", "ئۇيغۇرچە", "Uyghur"),
+    ("uz", "🇺🇿", "Oʻzbek", "Uzbek"), ("vi", "🇻🇳", "Tiếng Việt", "Vietnamese"),
+    ("cy", "🏴󠁧󠁢󠁷󠁬󠁳󠁿", "Cymraeg", "Welsh"), ("xh", "🇿🇦", "IsiXhosa", "Xhosa"),
+    ("yi", "🌐", "ייִדיש", "Yiddish"), ("yo", "🇳🇬", "Èdè Yorùbá", "Yoruba"),
+    ("zu", "🇿🇦", "IsiZulu", "Zulu"),
 ]
-TRANSLATE_LANGS = TRANSLATE_FIRST + TRANSLATE_EXTRA
 def _translate_buttons(langs):
-    return "".join(
-        f'<button type="button" class="translate-lang notranslate" '
-        f'translate="no" data-lang="{code}">'
-        f'<span class="translate-flag" aria-hidden="true">{flag}</span>'
-        f'<span class="translate-name">{name}</span></button>'
-        for code, flag, name in langs)
-# Known flag + native name by code, used to label the full Google list.
-TRANSLATE_KNOWN = {code: [flag, name]
-                   for code, flag, name in TRANSLATE_LANGS}
-TRANSLATE_KNOWN.update({
-    "af": ["🇿🇦", "Afrikaans"], "sq": ["🇦🇱", "Shqip"],
-    "am": ["🇪🇹", "አማርኛ"], "hy": ["🇦🇲", "Հայերեն"],
-    "az": ["🇦🇿", "Azərbaycan"], "eu": ["🇪🇸", "Euskara"],
-    "be": ["🇧🇾", "Беларуская"], "bg": ["🇧🇬", "Български"],
-    "ca": ["🇪🇸", "Català"], "hr": ["🇭🇷", "Hrvatski"],
-    "da": ["🇩🇰", "Dansk"], "eo": ["🌐", "Esperanto"],
-    "et": ["🇪🇪", "Eesti"], "fi": ["🇫🇮", "Suomi"],
-    "gl": ["🇪🇸", "Galego"], "ka": ["🇬🇪", "ქართული"],
-    "gu": ["🇮🇳", "ગુજરાતી"], "ha": ["🇳🇬", "Hausa"],
-    "haw": ["🇺🇸", "ʻŌlelo Hawaiʻi"], "is": ["🇮🇸", "Íslenska"],
-    "ig": ["🇳🇬", "Igbo"], "ga": ["🇮🇪", "Gaeilge"],
-    "kn": ["🇮🇳", "ಕನ್ನಡ"], "kk": ["🇰🇿", "Қазақша"],
-    "km": ["🇰🇭", "ខ្មែរ"], "ky": ["🇰🇬", "Кыргызча"],
-    "lo": ["🇱🇦", "ລາວ"], "la": ["🌐", "Latina"],
-    "lv": ["🇱🇻", "Latviešu"], "lt": ["🇱🇹", "Lietuvių"],
-    "lb": ["🇱🇺", "Lëtzebuergesch"], "mk": ["🇲🇰", "Македонски"],
-    "ml": ["🇮🇳", "മലയാളം"], "mt": ["🇲🇹", "Malti"],
-    "mi": ["🇳🇿", "Te Reo Māori"], "mn": ["🇲🇳", "Монгол"],
-    "my": ["🇲🇲", "မြန်မာ"], "ne": ["🇳🇵", "नेपाली"],
-    "no": ["🇳🇴", "Norsk"], "ps": ["🇦🇫", "پښتو"],
-    "pa": ["🇮🇳", "ਪੰਜਾਬੀ"], "sr": ["🇷🇸", "Српски"],
-    "sk": ["🇸🇰", "Slovenčina"], "sl": ["🇸🇮", "Slovenščina"],
-    "so": ["🇸🇴", "Soomaali"], "su": ["🇮🇩", "Basa Sunda"],
-    "tg": ["🇹🇯", "Тоҷикӣ"], "te": ["🇮🇳", "తెలుగు"],
-    "uz": ["🇺🇿", "Oʻzbek"], "cy": ["🏴󠁧󠁢󠁷󠁬󠁳󠁿", "Cymraeg"],
-    "yi": ["🌐", "ייִדיש"], "zu": ["🇿🇦", "isiZulu"],
-    "he": ["🇮🇱", "עברית"], "fil": ["🇵🇭", "Filipino"],
-    "jw": ["🇮🇩", "Basa Jawa"], "jv": ["🇮🇩", "Basa Jawa"],
-})
+    out = []
+    for item in langs:
+        code, flag, name = item[0], item[1], item[2]
+        search = f' data-search="{item[3].lower()}"' if len(item) > 3 else ""
+        out.append(
+            f'<button type="button" class="translate-lang notranslate" '
+            f'translate="no" data-lang="{code}"{search}>'
+            f'<span class="translate-flag" aria-hidden="true">{flag}</span>'
+            f'<span class="translate-name">{name}</span></button>')
+    return "".join(out)
 TRANSLATE_HTML = (
     '<div id="translatePanel" class="translate-panel" role="region" '
     'aria-label="Translate this page" hidden>'
@@ -2132,8 +2168,9 @@ TRANSLATE_HTML = (
     '<input type="search" class="translate-search notranslate" translate="no" '
     'id="translateSearch" placeholder="&#128269; Search language" '
     'aria-label="Search language">'
-    '<p class="translate-loading" id="translateLoading">Loading all languages…</p>'
-    '<div class="translate-langs" id="translateAll"></div></div>'
+    f'<p class="translate-loading" id="translateCount">{len(TRANSLATE_ALL)} languages</p>'
+    '<div class="translate-langs" id="translateAll">'
+    + _translate_buttons(TRANSLATE_ALL) + '</div></div>'
     '<p class="translate-note">Audio stays English; page text changes. '
     'Machine translation is good for reading, not perfect. '
     '<span class="notranslate" translate="no">ChanaUnleashed</span> '
@@ -2158,6 +2195,7 @@ if(loaded)return;
 loaded=true;
 window.cuTranslateInit=function(){
 new google.translate.TranslateElement({pageLanguage:"en",
+includedLanguages:""" + json.dumps(",".join(c for c, *_ in TRANSLATE_ALL)) + r""",
 autoDisplay:false},"google_translate_element");
 var n=0,t=setInterval(function(){n++;
 if(combo()||n>75){clearInterval(t);
@@ -2168,37 +2206,22 @@ sc.async=true;document.body.appendChild(sc);}
 function load(lang){want=lang;ensure(function(){
 var n=0,t=setInterval(function(){n++;
 if(apply(want)||n>25)clearInterval(t)},200);});}
-var known=""" + json.dumps(TRANSLATE_KNOWN, ensure_ascii=False) + r""";
 var more=document.getElementById("translateMore"),
 full=document.getElementById("translateFull"),
 all=document.getElementById("translateAll"),
-search=document.getElementById("translateSearch"),
-loading=document.getElementById("translateLoading"),populated=false;
-function populate(){
-if(populated)return;var c=combo();if(!c)return;populated=true;
-var seen={},html="",count=0;
-for(var i=0;i<c.options.length;i++){
-var o=c.options[i],code=o.value;
-if(!code||seen[code])continue;seen[code]=1;count++;
-var k=known[code],flag=k?k[0]:"\uD83C\uDF10",
-name=code==="en"?"English (original)":(k?k[1]:o.text);
-html+='<button type="button" class="translate-lang notranslate" translate="no" data-lang="'+code+'">'
-+'<span class="translate-flag" aria-hidden="true">'+flag+'</span>'
-+'<span class="translate-name">'+name+'</span></button>';}
-all.innerHTML=html;
-if(loading)loading.textContent=count+" languages";}
+search=document.getElementById("translateSearch");
 if(more&&full)more.addEventListener("click",function(){
 var open=full.hidden;full.hidden=!open;
 more.setAttribute("aria-expanded",open?"true":"false");
 more.querySelector("span").innerHTML=open?"&#8593;":"&#8595;";
-if(open){ensure(populate);
-if(search)search.focus({preventScroll:true});}});
+if(open&&search)search.focus({preventScroll:true});});
 if(search)search.addEventListener("input",function(){
 var q=search.value.toLowerCase(),
 bs=all.querySelectorAll("[data-lang]");
 for(var i=0;i<bs.length;i++){
 var hit=bs[i].textContent.toLowerCase().indexOf(q)>-1
-||bs[i].getAttribute("data-lang").toLowerCase().indexOf(q)>-1;
+||bs[i].getAttribute("data-lang").toLowerCase().indexOf(q)>-1
+||(bs[i].getAttribute("data-search")||"").indexOf(q)>-1;
 bs[i].style.display=hit?"":"none";}});
 panel.addEventListener("click",function(e){
 var b=e.target.closest("[data-lang]");if(!b)return;
