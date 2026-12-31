@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the ChanaUnleashed static site from 9 podcast RSS feeds.
+"""Build the ChanaUnleashed static site from 11 podcast RSS feeds.
 
 Stdlib only. Output: dist/
 Config: SITE_URL env var (no trailing slash), e.g.
@@ -50,7 +50,8 @@ APPLE_IDS = {
     "money-in-one-minute": "6847705853",
     "buddhism-for-modern-life": "6847705980",
     "someone-to-talk-to": "6850282015",
-    # spot-the-danger: Apple ID unknown, button omitted
+    # spot-the-danger, spiritual-signs, daily-guided-meditation:
+    # Apple IDs unknown, buttons omitted
 }
 SPOTIFY_IDS = {
     "fat-loss-healthy-food-and-fasting": "0gpdIvAui3qqjxr01gPNBS",
@@ -62,6 +63,8 @@ SPOTIFY_IDS = {
     "buddhism-for-modern-life": "4SjbqRYfo3BEzN6onZIzcw",
     "someone-to-talk-to": "6vMxa3J76gRIh8bT6atIut",
     "spot-the-danger": "50t9lwiNNPb4Id8yskRqOO",
+    "spiritual-signs": "0AMwBvzEw0rtNpCbNsuAjL",
+    "daily-guided-meditation": "04Oc8NNUfe3cps23xyi1tH",
 }
 # YouTube podcast playlists (RSS-imported). Episodes are matched to videos
 # by normalised title at build time for the lazy YouTube player. Shows
@@ -98,6 +101,8 @@ SHOW_ACCENTS = {
     "buddhism-for-modern-life": "buddhism",             # saffron
     "someone-to-talk-to": "someone",                    # soft pink
     "spot-the-danger": "spot",                          # red-grey
+    "spiritual-signs": "spiritual",                     # soft violet
+    "daily-guided-meditation": "meditation",            # calm aqua
 }
 
 
@@ -1348,6 +1353,8 @@ border-color:#e3a8c8;color:#6d214f}
 .show-buddhism{--accent:#eda04b;--accent-soft:rgba(220,140,40,.16);--accent-text:#ffd6a3}
 .show-someone{--accent:#f2a7c3;--accent-soft:rgba(230,130,170,.15);--accent-text:#ffd3e2}
 .show-spot{--accent:#d98a8a;--accent-soft:rgba(180,85,85,.16);--accent-text:#f2c9c9}
+.show-spiritual{--accent:#c4a6e8;--accent-soft:rgba(160,120,220,.16);--accent-text:#e6d7ff}
+.show-meditation{--accent:#7fd4d9;--accent-soft:rgba(90,190,200,.15);--accent-text:#c8f2f4}
 .card[class*="show-"],.pick[class*="show-"]{border-top:4px solid var(--accent);
 background:linear-gradient(180deg,var(--accent-soft),var(--card) 55%)}
 .card[class*="show-"]:hover,.pick[class*="show-"]:hover{border-color:var(--accent)}
@@ -1442,6 +1449,8 @@ html[data-theme="light"] .show-money{--accent-text:#5f6d14}
 html[data-theme="light"] .show-buddhism{--accent-text:#9c5a0e}
 html[data-theme="light"] .show-someone{--accent-text:#a83a63}
 html[data-theme="light"] .show-spot{--accent-text:#9c3a3a}
+html[data-theme="light"] .show-spiritual{--accent-text:#6b3fa0}
+html[data-theme="light"] .show-meditation{--accent-text:#0e6b73}
 html[data-theme="light"] .share-big a:hover,html[data-theme="light"] .share-big .share-copy:hover,
 html[data-theme="light"] .notes a:hover,html[data-theme="light"] .actions-top .btn-google:hover{color:#6d4d05}
 html[data-theme="light"] .mood-chip:hover,html[data-theme="light"] .daily-wonder .feat-title a:hover,
@@ -2899,12 +2908,13 @@ btn.textContent=newest?"Sort: Newest first":"Sort: Oldest first";
     # his own episode audio, one episode after another. Tap-only,
     # never autoplay. Mapping (Chanaka Dec 30): tired=Bedtime+Someone,
     # stressed=Mind+Buddhism, curious=Wonder+Night, sad=Someone+
-    # Buddhism, happy=Money+Health.
+    # Buddhism, happy=Money+Health. Dec 31: tired/stressed add
+    # Daily Guided Meditation, sad adds Spiritual Signs.
     MOODS = [
-        ("tired", "&#128564; tired", ["bedtime-stories", "someone-to-talk-to"]),
-        ("stressed", "&#129496; stressed", ["mindunleashed", "buddhism-for-modern-life"]),
+        ("tired", "&#128564; tired", ["bedtime-stories", "daily-guided-meditation", "someone-to-talk-to"]),
+        ("stressed", "&#129496; stressed", ["daily-guided-meditation", "mindunleashed", "buddhism-for-modern-life"]),
         ("curious", "&#129300; curious", ["one-minute-wonder", "night-mysteries"]),
-        ("sad", "&#128153; sad", ["someone-to-talk-to", "buddhism-for-modern-life"]),
+        ("sad", "&#128153; sad", ["someone-to-talk-to", "spiritual-signs", "buddhism-for-modern-life"]),
         ("happy", "&#128522; happy", ["money-in-one-minute", "fat-loss-healthy-food-and-fasting"]),
     ]
     mood_queues = {}
@@ -3024,8 +3034,9 @@ btn.textContent=newest?"Sort: Newest first":"Sort: Oldest first";
 <p class="king-greeting" id="kingGreeting">Welcome, friend &#128081;</p>
 <p class="streak-crown" data-streak aria-live="polite"></p>
 <h1>Podcasts for outwork the algorithm!</h1>
-<p class="subtitle">Nine original ChanaUnleashed shows: health, sleep, mystery, psychology,
-wonders, money, Buddhism, friendly company, and personal safety. Every episode has its own
+<p class="subtitle">Eleven original ChanaUnleashed shows: health, sleep, mystery, psychology,
+wonders, money, Buddhism, friendly company, personal safety, spiritual signs, and
+guided meditation. Every episode has its own
 page here, updated automatically.</p>
 <p class="notes">ChanaUnleashed is a podcaster, entrepreneur
 and creator based in Tokyo, Japan, making honest, friendly podcasts for your day and your
@@ -3142,7 +3153,7 @@ load().then(function(d){{if(d.length)window.location.href=d[Math.floor(Math.rand
 """
     (OUT / "index.html").write_text(
         shell("ChanaUnleashed Podcast Network",
-              "Nine original podcasts by ChanaUnleashed: health, sleep, mystery, psychology, wonders, money, Buddhism, company and safety. Podcasts for outwork the algorithm!",
+              "Eleven original podcasts by ChanaUnleashed: health, sleep, mystery, psychology, wonders, money, Buddhism, company, safety, spiritual signs and guided meditation. Podcasts for outwork the algorithm!",
               "", home_body, json_ld={
                   "@context": "https://schema.org", "@type": "WebSite",
                   "name": "ChanaUnleashed", "url": f"{SITE_URL}/",
@@ -3172,7 +3183,7 @@ for study, calm evenings and sleep. New releases are announced on our social pag
 <div class="notes">
 <p>ChanaUnleashed is a podcaster, entrepreneur and creator based in Tokyo, Japan.
 He makes podcasts for your day and your night: honest, friendly shows you can
-listen to while you work, walk, cook, rest, or fall asleep. Nine original shows
+listen to while you work, walk, cook, rest, or fall asleep. Eleven original shows
 are already here on this site, every episode with its own page, and new episodes
 keep arriving — some every day, some through the week — so there is always
 something fresh waiting for you, whenever in the world you press play.</p>
@@ -3199,6 +3210,10 @@ advice, and never profit promises.</p>
 <p>For your heart, <strong>Buddhism for Modern Life with ChanaUnleashed</strong> shares
 Buddhist wisdom for modern daily life: one Pali word, one teaching, and practical
 steps you can use today. Teach, do not preach — all religions are respected here.
+<strong>Spiritual Signs with ChanaUnleashed</strong> explores angel numbers, twin flame
+signs, dreams and synchronicity gently and honestly, with no false promises, and
+<strong>Daily Guided Meditation</strong> offers calm guided sessions for sleep, anxiety
+and stress relief, one gentle session at a time.
 And for your safety, <strong>Spot the Danger: Personal Safety &amp; Scam Prevention</strong>
 teaches the warning signs to notice before trouble starts, so you can spot danger
 and scams early and act safe in the first ten seconds.</p>
@@ -3251,7 +3266,7 @@ you are here.</p>
     passport_body = (
         "<h1>&#128081; Listening Passport</h1>"
         '<p class="streak-crown" data-streak aria-live="polite"></p>'
-        '<p class="subtitle">Nine shows, nine crown stamps. Play any '
+        '<p class="subtitle">Eleven shows, eleven crown stamps. Play any '
         "episode — on its page or in the mood radio — and that show's "
         "stamp is yours. Everything stays on your own device, no account, "
         "no pressure: come back whenever you like, your crown keeps "
@@ -3266,7 +3281,7 @@ you are here.</p>
     )
     (OUT / "passport.html").write_text(
         shell("Listening Passport",
-              "Earn crown stamps for all nine ChanaUnleashed shows and grow your daily streak crown.",
+              "Earn crown stamps for all eleven ChanaUnleashed shows and grow your daily streak crown.",
               "passport.html", passport_body),
         encoding="utf-8")
     sitemap.append("passport.html")
@@ -3394,21 +3409,21 @@ document.getElementsByTagName("head")[0].appendChild(s);}})();
         '<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0"><channel>'
         "<title>ChanaUnleashed — Latest Episodes</title>"
         f"<link>{SITE_URL}/</link>"
-        "<description>Nine original podcasts: health, sleep, mystery, psychology, wonders, "
-        "money, Buddhism, company and safety.</description>"
+        "<description>Eleven original podcasts: health, sleep, mystery, psychology, wonders, "
+        "money, Buddhism, company, safety, spiritual signs and guided meditation.</description>"
         f"<language>en</language>{''.join(feed_items)}</channel></rss>\n", encoding="utf-8")
 
     (OUT / "404.html").write_text(shell(
         "Page not found", "This ChanaUnleashed page could not be found.", "404.html",
         '<h1>404 — Page not found</h1><p class="subtitle">This page wandered off. '
-        'Try search on the home page, or browse all nine shows.</p>'
+        'Try search on the home page, or browse all eleven shows.</p>'
         '<p><a class="btn" href="./index.html">Go to podcasts</a></p>'), encoding="utf-8")
 
     icon_src = "favicon.png" if HAS_FAVICON else ICON_URL
     icon_type_m = "image/png" if HAS_FAVICON else "image/jpeg"
     (OUT / "manifest.webmanifest").write_text(json.dumps({
         "name": "ChanaUnleashed Podcasts", "short_name": "ChanaUnleashed",
-        "description": "Nine original podcasts. Podcasts for outwork the algorithm!",
+        "description": "Eleven original podcasts. Podcasts for outwork the algorithm!",
         "id": ".", "start_url": ".", "scope": ".", "display": "standalone",
         "orientation": "portrait", "lang": "en",
         "categories": ["entertainment", "music", "education"],
@@ -3493,9 +3508,9 @@ document.getElementsByTagName("head")[0].appendChild(s);}})();
         "</OpenSearchDescription>\n", encoding="utf-8")
 
     (OUT / "humans.txt").write_text(
-        "/* TEAM */\nCreator: ChanaUnleashed (Gayan Chanaka Wijayawardhana)\n"
+        "/* TEAM */\nCreator: ChanaUnleashed\n"
         f"Site: {SITE_URL}/\nLinks: {LINKTREE}\n\n/* SITE */\n"
-        "Nine original podcasts, updated automatically from RSS.\n"
+        "Eleven original podcasts, updated automatically from RSS.\n"
         "Built with Python, hosted free on GitHub Pages.\n", encoding="utf-8")
 
     urls = "".join(
